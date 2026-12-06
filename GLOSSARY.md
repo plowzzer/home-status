@@ -11,12 +11,16 @@ A unidade alugável do sistema: sempre a propriedade inteira, nunca partes dela.
 _Avoid_: Propriedade, unidade, anúncio, listing, quarto
 
 **Preço-base**:
-O valor da noite de um **Imóvel** quando nenhum **Ajuste de preço** se aplica.
+O valor da noite de um **Imóvel** quando nenhum **Ajuste de preço** nem **Regra de preço** se aplica.
 _Avoid_: Tarifa, diária padrão
 
 **Ajuste de preço**:
-Um valor de noite diferente do **Preço-base** para uma data ou período, com estadia mínima opcional.
-_Avoid_: Temporada, regra de preço, override
+Um valor de noite diferente do **Preço-base** para uma data ou período, com estadia mínima opcional. Vence a **Regra de preço** por inteiro.
+_Avoid_: Temporada, override
+
+**Regra de preço**:
+O valor da noite de um **Imóvel** para certos dias da semana (o dia em que a noite começa), em preço fixo ou em porcentagem a mais ou a menos sobre o **Preço-base**. Um dia da semana tem no máximo uma regra por vez, e ela muda por vigência: vale a partir de uma data, para as reservas lançadas dali em diante.
+_Avoid_: Tarifa de fim de semana, temporada
 
 **Bloqueio**:
 Período em que o **Imóvel** não aceita **Reserva**, com um motivo em texto livre e sem valor financeiro.
@@ -102,7 +106,7 @@ _Avoid_: Permissão, perfil, role
 
 ## Relationships
 
-- Um **Imóvel** tem muitas **Reservas**, **Bloqueios**, **Ajustes de preço**, **Itens** e **Modelos de mensagem**
+- Um **Imóvel** tem muitas **Reservas**, **Bloqueios**, **Ajustes de preço**, **Regras de preço**, **Itens** e **Modelos de mensagem**
 - Uma **Reserva** vem de exatamente um **Canal**, pertence a um **Imóvel** e pode ter um **Cliente**
 - Uma **Reserva** tem muitas **Anotações** e no máximo um **Feedback**
 - Uma **Reserva** pode virar uma **Desistência**

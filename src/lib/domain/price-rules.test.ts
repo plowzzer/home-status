@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+import { activeRules, describeRule, findWeekdayConflict, parsePercent, ruleNightPrice, validateRuleValue, type RuleVersion } from "./price-rules";
+
+const SAT = 6;
+const FRI = 5;
+const SUN = 0;
+
+let nextId = 1;
+const version = (ruleId: number, effectiveFrom: string, weekdays: number[], kind: "percent" | "fixed", value: number, ended = false): RuleVersion => ({
+  id: nextId++,
+  ruleId,
+  effectiveFrom,
+  ended,
+  weekdays,
+  kind,
+  value,
+});
+
+describe("ruleNightPrice", () => {
+  it("porcentagem sobre o preço-base, ao centavo mais próximo", () => {
+    expect(ruleNightPrice({ kind: "percent", value: 2 }, 16900)).toBe(17238); // R$ 169 +2% = R$ 172,38
+    expect(ruleNightPrice({ kind: "percent", value: -10 }, 30000)).toBe(27000);
+    expect(ruleNightPrice({ kind: "percent", value: 15 }, 10003)).toBe(11503); // 11503,45 → 11503
+  });
+
+  it("preço fixo vale o próprio valor", () => {
+    expect(ruleNightPrice({ kind: "fixed", value: 40000 }, 30000)).toBe(40000);
+  });
+
+  it("nunca sai menor que um centavo", () => {
+    expect(ruleNightPrice({ kind: "percent", value: -90 }, 1)).toBe(1);
+  });
+});
+
+describe("validateRuleValue", () => {
+  it("aceita porcentagem inteira de -90 a 500, menos zero", () => {
+    expect(validateRuleValue("percent", 10)).toBeNull();
+    expect(validateRuleValue("percent", -90)).toBeNull();
+    expect(validateRuleValue("percent", 500)).toBeNull();
+    expect(validateRuleValue("percent", 0)).toMatch(/zero/);
+    expect(validateRuleValue("percent", -91)).not.toBeNull();
+    expect(validateRuleValue("percent", 501)).not.toBeNull();
+    expect(validateRuleValue("percent", 2.5)).not.toBeNull();
+  });
+
+  it("preço fixo precisa ser maior que zero e inteiro em centavos", () => {
+    expect(validateRuleValue("fixed", 40000)).toBeNull();
+    expect(validateRuleValue("fixed", 0)).not.toBeNull();
+    expect(validateRuleValue("fixed", 100.5)).not.toBeNull();
+  });
+});
+
+describe("parsePercent", () => {
+  it("lê inteiros com sinal e símbolo", () => {
+    expect(parsePercent("10")).toBe(10);
+    expect(parsePercent("+10%")).toBe(10);
+    expect(parsePercent("-5 %")).toBe(-5);
+    expect(parsePercent("−5")).toBe(-5); // sinal de menos tipográfico
+  });
+
+  it("recusa o que não é inteiro", () => {
+    expect(parsePercent("")).toBeNull();
+    expect(parsePercent("2,5")).toBeNull();
+    expect(parsePercent("abc")).toBeNull();
+  });
+});
+
+describe("activeRules", () => {
+  it("vale a versão mais recente com vigência até a data", () => {
+    const v1 = version(1, "2026-12-01", [FRI, SAT], "percent", 10);
+    const v2 = version(1, "2026-12-20", [FRI, SAT], "percent", 15);
+    expect(activeRules([v1, v2], "2026-12-19")).toEqual([{ ruleId: 1, weekdays: [FRI, SAT], kind: "percent", value: 10 }]);
+    expect(activeRules([v1, v2], "2026-12-20")[0].value).toBe(15);
+    expect(activeRules([v2, v1], "2026-12-25")[0].value).toBe(15);
+  });
+
+  it("regra ainda não vigente não vale", () => {
+    expect(activeRules([version(1, "2027-03-01", [SAT], "percent", 20)], "2026-12-06")).toEqual([]);
+  });
+
+  it("regra removida deixa de valer a partir da data", () => {
+    const v1 = version(1, "2026-12-01", [SAT], "percent", 10);
+    const end = version(1, "2026-12-24", [SAT], "percent", 10, true);
+    expect(activeRules([v1, end], "2026-12-23")).toHaveLength(1);
+    expect(activeRules([v1, end], "2026-12-24")).toEqual([]);
+  });
+
+  it("duas versões no mesmo dia: a criada por último vence", () => {
+    const a = version(1, "2026-12-20", [SAT], "percent", 10);
+    const b = version(1, "2026-12-20", [SAT], "percent", 30);
+    expect(activeRules([a, b], "2026-12-20")[0].value).toBe(30);
+    expect(activeRules([b, a], "2026-12-20")[0].value).toBe(30);
+  });
+
+  it("várias regras ao mesmo tempo", () => {
+    const rules = activeRules([version(1, "2026-12-01", [FRI, SAT], "percent", 10), version(2, "2026-12-01", [SUN], "percent", -5)], "2026-12-06");
+    expect(rules.map((r) => r.ruleId).sort()).toEqual([1, 2]);
+  });
+});
+
+describe("findWeekdayConflict", () => {
+  const weekend = () => version(1, "2026-12-01", [FRI, SAT], "percent", 10);
+
+  it("recusa um dia da semana que já está em outra regra vigente", () => {
+    const candidate = version(2, "2026-12-10", [SAT, SUN], "percent", 5);
+    expect(findWeekdayConflict([weekend()], candidate)).toBe("Sábado já tem uma regra.");
+  });
+
+  it("aceita dias que não se repetem", () => {
+    expect(findWeekdayConflict([weekend()], version(2, "2026-12-10", [SUN], "percent", -5))).toBeNull();
+  });
+
+  it("alterar a própria regra não conflita consigo mesma", () => {
+    expect(findWeekdayConflict([weekend()], version(1, "2026-12-20", [FRI, SAT, SUN], "percent", 12))).toBeNull();
+  });
+
+  it("recusa quando o conflito só aparece numa mudança agendada mais adiante", () => {
+    const sundayLater = version(2, "2027-02-01", [SUN], "percent", -5);
+    // hoje o sábado está livre de regra 2, mas a regra 1 passa a incluir domingo em 2027-01-01, antes de a regra 2 começar: ok
+    const widen = version(1, "2027-03-01", [FRI, SAT, SUN], "percent", 10);
+    expect(findWeekdayConflict([weekend(), sundayLater], widen)).toBe("Domingo já tem uma regra.");
+  });
+
+  it("a regra removida libera os dias dali em diante", () => {
+    const old = version(1, "2026-12-01", [SAT], "percent", 10);
+    const end = version(1, "2026-12-20", [SAT], "percent", 10, true);
+    expect(findWeekdayConflict([old, end], version(2, "2026-12-20", [SAT], "percent", 5))).toBeNull();
+    expect(findWeekdayConflict([old, end], version(2, "2026-12-19", [SAT], "percent", 5))).toBe("Sábado já tem uma regra.");
+  });
+
+  it("uma regra nova agendada para antes de outra futura que usa o mesmo dia conflita", () => {
+    const future = version(1, "2027-01-10", [SAT], "percent", 10);
+    expect(findWeekdayConflict([future], version(2, "2026-12-10", [SAT], "percent", 5))).toBe("Sábado já tem uma regra.");
+  });
+
+  it("remover nunca conflita", () => {
+    expect(findWeekdayConflict([weekend()], version(1, "2026-12-20", [FRI, SAT], "percent", 10, true))).toBeNull();
+  });
+});
+
+describe("describeRule", () => {
+  it("descreve dias e valor", () => {
+    expect(describeRule({ weekdays: [SAT, FRI], kind: "percent", value: 10 })).toBe("sex e sáb · +10%");
+    expect(describeRule({ weekdays: [SUN], kind: "percent", value: -5 })).toBe("dom · −5%");
+    expect(describeRule({ weekdays: [FRI, SAT, SUN], kind: "fixed", value: 40000 }).replace(/\u00a0/g, " ")).toBe("dom, sex e sáb · R$ 400,00");
+    expect(describeRule({ weekdays: [0, 1, 2, 3, 4, 5, 6], kind: "percent", value: 3 })).toBe("todos os dias · +3%");
+  });
+});

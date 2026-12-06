@@ -1,0 +1,99 @@
+import type { DateString } from "./dates";
+import { formatCurrency } from "./money";
+
+// Regra de preço: o valor da noite para certos dias da semana, em preço fixo ou porcentagem sobre o Preço-base.
+// Muda por versão ("a partir de" uma data). Módulo puro: o banco e a tela só usam o que sai daqui.
+
+export type RuleKind = "percent" | "fixed";
+
+/** Uma versão de uma regra: vale de `effectiveFrom` em diante, até a próxima versão da mesma regra. */
+export type RuleVersion = {
+  id: number;
+  ruleId: number;
+  effectiveFrom: DateString;
+  /** A regra deixa de valer a partir de `effectiveFrom`. */
+  ended: boolean;
+  /** 0 = domingo ... 6 = sábado: o dia em que a noite começa. */
+  weekdays: number[];
+  kind: RuleKind;
+  /** Porcentagem inteira, ou preço da noite em centavos. */
+  value: number;
+};
+
+/** A regra como vale numa data. */
+export type ActiveRule = { ruleId: number; weekdays: number[]; kind: RuleKind; value: number };
+
+export const MIN_PERCENT = -90;
+export const MAX_PERCENT = 500;
+
+const SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const FULL = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** Preço da noite dada por uma regra; a porcentagem incide sobre o Preço-base, ao centavo mais próximo, no mínimo 1 centavo. */
+export function ruleNightPrice(rule: Pick<ActiveRule, "kind" | "value">, basePriceCents: number): number {
+  if (rule.kind === "fixed") return rule.value;
+  return Math.max(1, Math.round((basePriceCents * (100 + rule.value)) / 100));
+}
+
+export function validateRuleValue(kind: RuleKind, value: number): string | null {
+  if (!Number.isInteger(value)) return kind === "percent" ? "Informe uma porcentagem inteira, como 10 ou -5." : "Informe um preço válido.";
+  if (kind === "fixed") return value > 0 ? null : "Informe um preço maior que zero.";
+  if (value === 0) return "Uma porcentagem de zero não muda nada: informe um valor diferente de zero.";
+  if (value < MIN_PERCENT || value > MAX_PERCENT) return `A porcentagem precisa ficar entre ${MIN_PERCENT}% e +${MAX_PERCENT}%.`;
+  return null;
+}
+
+/** "10", "+10%", "-5 %" → número inteiro; qualquer outra coisa → null. */
+export function parsePercent(text: string): number | null {
+  const t = text.replace(/[%\s]/g, "").replace("−", "-");
+  return /^[+-]?\d+$/.test(t) ? Number(t) : null;
+}
+
+/** As regras vigentes numa data: de cada regra vale a versão mais recente com vigência até ali. */
+export function activeRules(versions: RuleVersion[], asOf: DateString): ActiveRule[] {
+  const latest = new Map<number, RuleVersion>();
+  for (const v of versions) {
+    if (v.effectiveFrom > asOf) continue;
+    const current = latest.get(v.ruleId);
+    if (!current || v.effectiveFrom > current.effectiveFrom || (v.effectiveFrom === current.effectiveFrom && v.id > current.id)) latest.set(v.ruleId, v);
+  }
+  return [...latest.values()].filter((v) => !v.ended).map((v) => ({ ruleId: v.ruleId, weekdays: v.weekdays, kind: v.kind, value: v.value }));
+}
+
+/**
+ * Recusa uma versão que faria um dia da semana ficar em duas regras ao mesmo tempo, em qualquer momento
+ * a partir da vigência dela (inclusive mudanças já agendadas mais adiante). Devolve a mensagem, ou null.
+ */
+export function findWeekdayConflict(existing: RuleVersion[], candidate: RuleVersion): string | null {
+  if (candidate.ended) return null;
+  const all = [...existing, { ...candidate, id: Math.max(0, ...existing.map((v) => v.id)) + 1 }];
+  const moments = new Set<DateString>([candidate.effectiveFrom]);
+  for (const v of all) if (v.effectiveFrom > candidate.effectiveFrom) moments.add(v.effectiveFrom);
+  for (const moment of [...moments].sort()) {
+    const taken = new Set<number>();
+    for (const rule of activeRules(all, moment)) {
+      for (const day of rule.weekdays) {
+        if (taken.has(day)) return `${FULL[day][0].toUpperCase()}${FULL[day].slice(1)} já tem uma regra.`;
+        taken.add(day);
+      }
+    }
+  }
+  return null;
+}
+
+/** "sex e sáb · +10%", "dom · −5%", "todos os dias · R$ 400,00". */
+export function describeRule(rule: Pick<ActiveRule, "weekdays" | "kind" | "value">): string {
+  return `${describeDays(rule.weekdays)} · ${describeValue(rule)}`;
+}
+
+export function describeDays(weekdays: number[]): string {
+  const days = [...new Set(weekdays)].sort((a, b) => a - b);
+  if (days.length === 7) return "todos os dias";
+  const names = days.map((d) => SHORT[d]);
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
+
+export function describeValue(rule: Pick<ActiveRule, "kind" | "value">): string {
+  if (rule.kind === "fixed") return formatCurrency(rule.value);
+  return `${rule.value > 0 ? "+" : "−"}${Math.abs(rule.value)}%`;
+}
