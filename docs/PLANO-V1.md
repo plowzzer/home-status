@@ -24,11 +24,12 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Gráficos (shadcn chart):** `ChartContainer`, `ChartTooltip` e `ChartLegend` sobre o **Recharts v3**, que o shadcn não encapsula. As cores vêm de variáveis CSS (`--chart-1`...) ligadas por `ChartConfig`. O `ChartContainer` exige altura mínima. Usado em: resultado por mês e por canal (Fase 4), nota ao longo do tempo e temas (Fase 6) e ocupação no calendário.
 
-**A conferir na Fase 0, não de memória:**
+**Conferido na Fase 0 (2026-12-06):**
 
-- Se o `shadcn add chart` exige `shadcn init` (arquivo `components.json`) e Tailwind v4, e se a variante "Base UI" da página muda algo para o gráfico, que a documentação não mostra usando Radix nem Base UI.
-- A origem do pacote `@ui-sdk/*` (a página não diz o publicador; o repositório de código aponta para `vercel-labs/ui`). Verificar a autenticidade no registro antes de instalar, como em qualquer dependência nova.
-- O contraste e o teclado dos componentes sem estilo, que passam a ser responsabilidade do nosso CSS.
+- `shadcn init` é necessário (cria `components.json`, `src/lib/utils.ts` e as variáveis de tema), e a CLI aceita `--base ui-sdk`, que gera os componentes do shadcn em cima do ui-sdk. Usamos essa base. O `shadcn add chart` instalou o Recharts 3.8.0 e os arquivos `chart.tsx` e `card.tsx`.
+- Origem do `@ui-sdk/*`: o README oficial do repositório `vercel-labs/ui` traz o mesmo comando de instalação, o registro lista o mesmo repositório e a procedência (atestado SLSA) aponta para o workflow de release desse repositório. O `cn`, que a CLI do shadcn adicionou no lugar de clsx + tailwind-merge, é do mesmo mantenedor, com atestado.
+- Next.js 16 com Cache Components ligado: leitura de banco é dinâmica e precisa de `await connection()` (rotas) ou de um limite `Suspense` (páginas), senão o build tenta pré-renderizar e falha.
+- Contraste e teclado dos componentes sem estilo continuam por nossa conta; entram nas fases das telas.
 
 ## Fase 0 — Esqueleto e deploy
 
