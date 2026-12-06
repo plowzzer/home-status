@@ -86,6 +86,10 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Pronto quando:** uma reserva cancelada mostra quem desistiu e o valor retido, e o cliente marcado "não aceitar de novo" aparece com aviso ao criar nova reserva.
 
+**Conferido na Fase 3 (2026-12-06):** clientes (cadastro, busca por nome sem acento, ficha com histórico), reserva com cliente existente ou novo criado na hora, aviso "não aceitar de novo" ao escolher o cliente, desistência (quem, data, valor retido) que libera as datas, anotações datadas com autor e modelos de mensagem por imóvel com botão de copiar. Telas novas: Clientes, Reserva (`/reservas/[id]`) e Modelos. Equipe vê só o nome do cliente: contato, documento, desistência, anotações e modelos nem chegam ao HTML. Decisões: campos dos modelos ficam em português (`{nome}`, `{entrada}`...) porque quem os escreve é o usuário; campo desconhecido avisa ao salvar e aparece como está na mensagem.
+
+**Convenção de nomes (adotada nesta fase):** identificadores no código (funções, ações, variáveis, tipos, arquivos, tabelas e colunas) em inglês; textos da tela, URLs e o GLOSSARY em português. A migração `0004_english_names` renomeou o que já existia das fases 0 a 2; comentários e títulos de teste continuam em português.
+
 ## Fase 4 — Financeiro
 
 **Entrega:** o livro de entradas e saídas com relatórios por imóvel, mês e canal. Ver [ADR 0003](adr/0003-caixa-com-taxa-da-plataforma-como-saida.md).

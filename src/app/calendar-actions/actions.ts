@@ -1,0 +1,115 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { getDb } from "@/db/client";
+import { parseCurrency } from "@/lib/domain/money";
+import { requireUser } from "@/lib/access/session";
+import * as service from "@/lib/calendar/service";
+import type { FormState } from "@/app/access/state";
+
+const text = (d: FormData, field: string) => String(d.get(field) ?? "").trim();
+const integer = (d: FormData, field: string) => {
+  const t = text(d, field);
+  return /^\d+$/.test(t) ? Number(t) : NaN;
+};
+
+async function actor(): Promise<service.Actor> {
+  const u = await requireUser();
+  return { id: u.id, role: u.role };
+}
+
+function response(r: { ok: true } | service.Failure, warning: string): FormState {
+  if (!r.ok) return { error: r.message };
+  revalidatePath("/", "layout");
+  return { warning };
+}
+
+// ---- Imóveis ----
+
+function parseProperty(d: FormData) {
+  const price = parseCurrency(text(d, "price"));
+  return { name: text(d, "name"), checkinTime: text(d, "checkin"), checkoutTime: text(d, "checkout"), basePriceCents: price ?? 0 };
+}
+
+export async function createPropertyAction(_: FormState, d: FormData): Promise<FormState> {
+  const r = service.createProperty(getDb(), await actor(), parseProperty(d));
+  return response(r, "Imóvel cadastrado.");
+}
+
+export async function updatePropertyAction(id: number, _: FormState, d: FormData): Promise<FormState> {
+  const q = await actor();
+  // Quem não vê preços não envia o campo; nesse caso o preço-base fica como está.
+  const data: Partial<ReturnType<typeof parseProperty>> = parseProperty(d);
+  if (!d.has("price")) delete data.basePriceCents;
+  return response(service.updateProperty(getDb(), q, id, data), "Imóvel atualizado.");
+}
+
+export async function togglePropertyAction(id: number, active: boolean): Promise<void> {
+  service.updateProperty(getDb(), await actor(), id, { active });
+  revalidatePath("/", "layout");
+}
+
+export async function grantPropertiesAction(userId: number, _: FormState, d: FormData): Promise<FormState> {
+  const ids = d.getAll("property").map((v) => Number(v)).filter(Number.isInteger);
+  return response(service.setStaffProperties(getDb(), await actor(), userId, ids), "Imóveis liberados atualizados.");
+}
+
+// ---- Reservas, bloqueios e preços ----
+
+export async function createReservationAction(_: FormState, d: FormData): Promise<FormState> {
+  const amountText = text(d, "amount");
+  const amount = amountText === "" ? null : parseCurrency(amountText);
+  if (amountText !== "" && amount === null) return { error: "Informe o valor no formato 1.234,56." };
+  // Cliente: um já cadastrado (campo "cliente") ou um novo, criado junto com a reserva ("novo_nome").
+  const customerText = text(d, "customer");
+  const customerId = customerText === "" ? null : integer(d, "customer");
+  if (customerId !== null && Number.isNaN(customerId)) return { error: "Escolha um cliente da lista." };
+  const newName = text(d, "new_name");
+  const r = service.createReservation(getDb(), await actor(), {
+    propertyId: integer(d, "property"),
+    channelId: integer(d, "channel"),
+    checkIn: text(d, "checkIn"),
+    checkOut: text(d, "checkOut"),
+    guests: integer(d, "guests"),
+    grossAmountCents: amount,
+    customerId,
+    newCustomer: customerId === null && newName ? { name: newName, contact: text(d, "new_contact") } : undefined,
+  });
+  if (!r.ok) return { error: r.message };
+  revalidatePath("/", "layout");
+  return { warning: r.warning ? `Reserva lançada. ${r.warning}` : "Reserva lançada." };
+}
+
+export async function createBlockAction(_: FormState, d: FormData): Promise<FormState> {
+  const r = service.createBlock(getDb(), await actor(), {
+    propertyId: integer(d, "property"),
+    firstNight: text(d, "first"),
+    lastNight: text(d, "last"),
+    reason: text(d, "reason"),
+  });
+  return response(r, "Período bloqueado.");
+}
+
+export async function removeBlockAction(id: number): Promise<void> {
+  service.removeBlock(getDb(), await actor(), id);
+  revalidatePath("/", "layout");
+}
+
+export async function createAdjustmentAction(_: FormState, d: FormData): Promise<FormState> {
+  const price = parseCurrency(text(d, "price"));
+  if (price === null) return { error: "Informe o preço da noite no formato 350,00." };
+  const minimumText = text(d, "minimum");
+  const r = service.createAdjustment(getDb(), await actor(), {
+    propertyId: integer(d, "property"),
+    firstNight: text(d, "first"),
+    lastNight: text(d, "last"),
+    priceCents: price,
+    minimumStay: minimumText === "" ? null : integer(d, "minimum"),
+  });
+  return response(r, "Ajuste de preço salvo.");
+}
+
+export async function removeAdjustmentAction(id: number): Promise<void> {
+  service.removeAdjustment(getDb(), await actor(), id);
+  revalidatePath("/", "layout");
+}

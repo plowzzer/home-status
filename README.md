@@ -14,6 +14,8 @@ pnpm lint
 
 Depois de mudar `src/db/schema.ts`, gere a migração com `pnpm db:generate`. As migrações são aplicadas sozinhas na subida do servidor.
 
+**Idioma:** nomes no código (funções, variáveis, tipos, arquivos, tabelas e colunas) em inglês; textos da tela, URLs e o glossário em português. O GLOSSARY traz o termo do domínio; no código use o equivalente em inglês (Reserva = `reservation`, Imóvel = `property`, Cliente = `customer`, Desistência = `cancellation`).
+
 ## Rodar com Docker
 
 ```bash

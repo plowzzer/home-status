@@ -2,153 +2,204 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 
 // Pares chave/valor do próprio app (contador de inícios, versão do esquema de dados etc.).
 // As tabelas do domínio (imóveis, reservas...) entram a partir da Fase 1 e 2.
-export const configuracao = sqliteTable("configuracao", {
-  chave: text("chave").primaryKey(),
-  valor: text("valor").notNull(),
-  atualizadoEm: integer("atualizado_em", { mode: "timestamp" })
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" })
     .notNull()
     .$defaultFn(() => new Date()),
 });
 
 // ---- Acesso (Fase 1) ----
 
-export const usuario = sqliteTable(
-  "usuario",
+export const user = sqliteTable(
+  "user",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    nome: text("nome").notNull(),
+    name: text("name").notNull(),
     email: text("email").notNull(), // sempre minúsculo, sem espaços
-    senhaHash: text("senha_hash").notNull(),
-    papel: text("papel", { enum: ["dono", "gestor", "equipe"] }).notNull(),
-    ativo: integer("ativo", { mode: "boolean" }).notNull().default(true),
-    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+    passwordHash: text("password_hash").notNull(),
+    role: text("role", { enum: ["owner", "manager", "staff"] }).notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
-  (t) => [uniqueIndex("usuario_email_unico").on(t.email)],
+  (t) => [uniqueIndex("user_email_unique").on(t.email)],
 );
 
 // O id é o hash do token do cookie; o token em si nunca vai para o banco.
-export const sessao = sqliteTable("sessao", {
+export const session = sqliteTable("session", {
   id: text("id").primaryKey(),
-  usuarioId: integer("usuario_id")
+  userId: integer("user_id")
     .notNull()
-    .references(() => usuario.id, { onDelete: "cascade" }),
-  criadaEm: integer("criada_em", { mode: "timestamp" }).notNull(),
-  expiraEm: integer("expira_em", { mode: "timestamp" }).notNull(),
+    .references(() => user.id, { onDelete: "cascade" }),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
 });
 
 // Convite de um novo usuário e recuperação de senha usam o mesmo mecanismo: link com token de uso único.
-export const tokenAcesso = sqliteTable(
-  "token_acesso",
+export const accessToken = sqliteTable(
+  "access_token",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    tipo: text("tipo", { enum: ["convite", "recuperacao"] }).notNull(),
+    type: text("type", { enum: ["invitation", "recovery"] }).notNull(),
     tokenHash: text("token_hash").notNull(),
     email: text("email").notNull(),
-    papel: text("papel", { enum: ["dono", "gestor", "equipe"] }), // só no convite
-    usuarioId: integer("usuario_id").references(() => usuario.id, { onDelete: "cascade" }), // só na recuperação
-    criadoPorId: integer("criado_por_id").references(() => usuario.id, { onDelete: "set null" }),
-    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
-    expiraEm: integer("expira_em", { mode: "timestamp" }).notNull(),
-    usadoEm: integer("usado_em", { mode: "timestamp" }),
+    role: text("role", { enum: ["owner", "manager", "staff"] }), // só no convite
+    userId: integer("user_id").references(() => user.id, { onDelete: "cascade" }), // só na recuperação
+    createdById: integer("created_by_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+    usedAt: integer("used_at", { mode: "timestamp" }),
   },
-  (t) => [uniqueIndex("token_acesso_hash_unico").on(t.tokenHash), index("token_acesso_email").on(t.email)],
+  (t) => [uniqueIndex("token_access_hash_unique").on(t.tokenHash), index("token_access_email").on(t.email)],
 );
 
-export const tentativaLogin = sqliteTable(
-  "tentativa_login",
+export const loginAttempt = sqliteTable(
+  "login_attempt",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    chave: text("chave").notNull(), // e-mail normalizado
-    em: integer("em", { mode: "timestamp" }).notNull(),
+    key: text("key").notNull(), // e-mail normalizado
+    attemptedAt: integer("attempted_at", { mode: "timestamp" }).notNull(),
   },
-  (t) => [index("tentativa_login_chave").on(t.chave, t.em)],
+  (t) => [index("attempt_login_key").on(t.key, t.attemptedAt)],
 );
 
 // ---- Imóveis, calendário e Reservas (Fase 2) ----
 // Datas de estadia são texto AAAA-MM-DD (sem hora nem fuso); dinheiro é inteiro em centavos.
 
-export const imovel = sqliteTable("imovel", {
+export const property = sqliteTable("property", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  nome: text("nome").notNull(),
-  checkinPadrao: text("checkin_padrao").notNull().default("15:00"),
-  checkoutPadrao: text("checkout_padrao").notNull().default("11:00"),
-  precoBaseCentavos: integer("preco_base_centavos").notNull(),
-  ativo: integer("ativo", { mode: "boolean" }).notNull().default(true),
-  criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+  name: text("name").notNull(),
+  defaultCheckinTime: text("default_checkin_time").notNull().default("15:00"),
+  defaultCheckoutTime: text("default_checkout_time").notNull().default("11:00"),
+  basePriceCents: integer("base_price_cents").notNull(),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
 });
 
-export const canal = sqliteTable(
-  "canal",
+export const channel = sqliteTable(
+  "channel",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    nome: text("nome").notNull(),
+    name: text("name").notNull(),
   },
-  (t) => [uniqueIndex("canal_nome_unico").on(t.nome)],
+  (t) => [uniqueIndex("channel_name_unique").on(t.name)],
 );
 
-export const reserva = sqliteTable(
-  "reserva",
+// ---- Clientes, Desistência, Anotações e Modelos (Fase 3) ----
+
+export const customer = sqliteTable(
+  "customer",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    imovelId: integer("imovel_id")
+    name: text("name").notNull(),
+    contact: text("contact").notNull().default(""),
+    document: text("document").notNull().default(""),
+    remarks: text("remarks").notNull().default(""),
+    doNotAcceptAgain: integer("do_not_accept_again", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("customer_name").on(t.name)],
+);
+
+export const reservation = sqliteTable(
+  "reservation",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
       .notNull()
-      .references(() => imovel.id),
-    canalId: integer("canal_id")
+      .references(() => property.id),
+    channelId: integer("channel_id")
       .notNull()
-      .references(() => canal.id),
-    entrada: text("entrada").notNull(),
-    saida: text("saida").notNull(),
-    hospedes: integer("hospedes").notNull(),
-    valorBrutoCentavos: integer("valor_bruto_centavos").notNull(),
+      .references(() => channel.id),
+    // Opcional: uma Reserva pode existir sem Cliente.
+    customerId: integer("customer_id").references(() => customer.id),
+    checkIn: text("check_in").notNull(),
+    checkOut: text("check_out").notNull(),
+    guests: integer("guests").notNull(),
+    grossAmountCents: integer("gross_amount_cents").notNull(),
     // "Concluída" não é gravada: deriva da data de saída.
-    estado: text("estado", { enum: ["confirmada", "cancelada"] }).notNull().default("confirmada"),
-    criadaEm: integer("criada_em", { mode: "timestamp" }).notNull(),
-    canceladaEm: integer("cancelada_em", { mode: "timestamp" }),
+    state: text("state", { enum: ["confirmed", "cancelled"] }).notNull().default("confirmed"),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+    // Quando foi registrada a Desistência (momento do lançamento).
+    cancelledAt: integer("cancelled_at", { mode: "timestamp" }),
+    // Desistência: quem desistiu, em que dia (AAAA-MM-DD) e quanto foi retido. Só preenchidos quando cancelada.
+    cancelledBy: text("cancelled_by", { enum: ["guest", "host", "platform"] }),
+    cancellationDate: text("cancellation_date"),
+    retainedAmountCents: integer("retained_amount_cents").notNull().default(0),
   },
-  (t) => [index("reserva_imovel_entrada").on(t.imovelId, t.entrada)],
+  (t) => [index("reservation_property_check_in").on(t.propertyId, t.checkIn), index("reservation_customer").on(t.customerId)],
 );
 
-export const bloqueio = sqliteTable(
-  "bloqueio",
+export const note = sqliteTable(
+  "note",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    imovelId: integer("imovel_id")
+    reservationId: integer("reservation_id")
       .notNull()
-      .references(() => imovel.id),
-    inicio: text("inicio").notNull(),
-    fim: text("fim").notNull(), // exclusivo, como a saída de uma Reserva
-    motivo: text("motivo").notNull().default(""),
-    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+      .references(() => reservation.id, { onDelete: "cascade" }),
+    text: text("text").notNull(),
+    authorId: integer("author_id").references(() => user.id, { onDelete: "set null" }),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
-  (t) => [index("bloqueio_imovel_inicio").on(t.imovelId, t.inicio)],
+  (t) => [index("note_reservation").on(t.reservationId, t.createdAt)],
 );
 
-export const ajustePreco = sqliteTable(
-  "ajuste_preco",
+export const messageTemplate = sqliteTable(
+  "message_template",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    imovelId: integer("imovel_id")
+    propertyId: integer("property_id")
       .notNull()
-      .references(() => imovel.id),
-    inicio: text("inicio").notNull(),
-    fim: text("fim").notNull(), // exclusivo
-    precoCentavos: integer("preco_centavos").notNull(),
-    estadiaMinima: integer("estadia_minima"),
-    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+      .references(() => property.id),
+    title: text("title").notNull(),
+    text: text("text").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
-  (t) => [index("ajuste_imovel_inicio").on(t.imovelId, t.inicio)],
+  (t) => [index("template_message_property").on(t.propertyId)],
+);
+
+export const block = sqliteTable(
+  "block",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    start: text("start").notNull(),
+    end: text("end").notNull(), // exclusivo, como a saída de uma Reserva
+    reason: text("reason").notNull().default(""),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("block_property_start").on(t.propertyId, t.start)],
+);
+
+export const priceAdjustment = sqliteTable(
+  "price_adjustment",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    start: text("start").notNull(),
+    end: text("end").notNull(), // exclusivo
+    priceCents: integer("price_cents").notNull(),
+    minimumStay: integer("minimum_stay"),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("adjustment_property_start").on(t.propertyId, t.start)],
 );
 
 // Quais Imóveis cada Usuário com Papel Equipe pode ver.
-export const usuarioImovel = sqliteTable(
-  "usuario_imovel",
+export const userProperty = sqliteTable(
+  "user_property",
   {
-    usuarioId: integer("usuario_id")
+    userId: integer("user_id")
       .notNull()
-      .references(() => usuario.id, { onDelete: "cascade" }),
-    imovelId: integer("imovel_id")
+      .references(() => user.id, { onDelete: "cascade" }),
+    propertyId: integer("property_id")
       .notNull()
-      .references(() => imovel.id, { onDelete: "cascade" }),
+      .references(() => property.id, { onDelete: "cascade" }),
   },
-  (t) => [uniqueIndex("usuario_imovel_unico").on(t.usuarioId, t.imovelId)],
+  (t) => [uniqueIndex("user_property_unique").on(t.userId, t.propertyId)],
 );

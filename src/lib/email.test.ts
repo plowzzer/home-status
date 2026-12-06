@@ -1,15 +1,15 @@
 import nodemailer from "nodemailer";
 import { describe, expect, it } from "vitest";
-import { enviarEmail } from "./email";
+import { sendEmail } from "./email";
 
 describe("enviarEmail", () => {
   it("monta e entrega a mensagem pelo transporte", async () => {
     const via = nodemailer.createTransport({ jsonTransport: true });
-    expect(await enviarEmail({ para: "ana@exemplo.com", assunto: "Convite", texto: "Olá" }, via)).toBe(true);
+    expect(await sendEmail({ for: "ana@exemplo.com", subject: "Convite", text: "Olá" }, via)).toBe(true);
   });
 
   it("sem SMTP devolve false em vez de lançar", async () => {
-    expect(await enviarEmail({ para: "ana@exemplo.com", assunto: "x", texto: "y" }, null)).toBe(false);
+    expect(await sendEmail({ for: "ana@exemplo.com", subject: "x", text: "y" }, null)).toBe(false);
   });
 
   it("falha do transporte devolve false", async () => {
@@ -17,6 +17,6 @@ describe("enviarEmail", () => {
     via.sendMail = async () => {
       throw new Error("recusado");
     };
-    expect(await enviarEmail({ para: "a@b.co", assunto: "x", texto: "y" }, via)).toBe(false);
+    expect(await sendEmail({ for: "a@b.co", subject: "x", text: "y" }, via)).toBe(false);
   });
 });

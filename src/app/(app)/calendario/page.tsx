@@ -3,51 +3,52 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getDb } from "@/db/client";
 import { buttonVariants } from "@/components/ui/button";
-import { pode, type Papel } from "@/lib/acesso/politicas";
-import { exigirPode } from "@/lib/acesso/sessao";
-import { calendarioDoMes, linhaDoTempo, listarCanais, listarImoveis } from "@/lib/calendario/servico";
-import { deslocarMes, ehData, hojeEm, mesDaData, mesDe, textoDoMes, type Data, type Mes } from "@/lib/dominio/datas";
-import { GradeMes } from "./grade-mes";
-import { LinhaDoTempo } from "./linha-tempo";
-import { ListasDoMes, Paineis, type Papeis } from "./paineis";
+import { can, type Role } from "@/lib/access/policies";
+import { requireAccess } from "@/lib/access/session";
+import { customerOptions } from "@/lib/customers/service";
+import { monthCalendar, timeline, listChannels, listProperties } from "@/lib/calendar/service";
+import { shiftMonth, isDate, todayIn, monthOfDate, parseMonth, formatMonth, type DateString, type Month } from "@/lib/domain/dates";
+import { MonthGrid } from "./month-grid";
+import { Timeline } from "./timeline";
+import { MonthLists, Panels, type Abilities } from "./panels";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
 
-const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
-export default function Calendario({ searchParams }: PageProps<"/calendario">) {
+export default function Calendar({ searchParams }: PageProps<"/calendario">) {
   return (
     <Suspense>
-      <Conteudo searchParams={searchParams} />
+      <Content searchParams={searchParams} />
     </Suspense>
   );
 }
 
-function href(mes: Mes, imovel: number | "todos", dia?: Data): string {
-  const p = new URLSearchParams({ mes: textoDoMes(mes), imovel: String(imovel) });
-  if (dia) p.set("dia", dia);
+function href(month: Month, property: number | "all", day?: DateString): string {
+  const p = new URLSearchParams({ month: formatMonth(month), property: String(property) });
+  if (day) p.set("day", day);
   return `/calendario?${p}`;
 }
 
-async function Conteudo({ searchParams }: Pick<PageProps<"/calendario">, "searchParams">) {
-  const u = await exigirPode("calendario");
-  const papel = u.papel as Papel;
+async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchParams">) {
+  const u = await requireAccess("calendar");
+  const role = u.role as Role;
   const db = getDb();
   const sp = await searchParams;
-  const valor = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
+  const param = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
 
-  const hoje = hojeEm(process.env.TZ ?? "America/Sao_Paulo");
-  const diaParam = valor("dia") && ehData(valor("dia")!) ? valor("dia")! : undefined;
-  const mes = mesDe(valor("mes")) ?? (diaParam ? mesDaData(diaParam) : mesDaData(hoje));
+  const today = todayIn(process.env.TZ ?? "America/Sao_Paulo");
+  const dayParam = param("day") && isDate(param("day")!) ? param("day")! : undefined;
+  const month = parseMonth(param("month")) ?? (dayParam ? monthOfDate(dayParam) : monthOfDate(today));
 
-  const imoveis = listarImoveis(db, u);
-  if (imoveis.length === 0) {
+  const properties = listProperties(db, u);
+  if (properties.length === 0) {
     return (
       <div className="flex max-w-xl flex-col gap-3">
         <h1 className="text-2xl font-extrabold tracking-tight">Calendário</h1>
         <p className="text-muted-foreground">
-          {pode(papel, "imovel", "escrever") ? (
+          {can(role, "property", "write") ? (
             <>
               Cadastre um imóvel em <Link className="text-primary font-semibold underline" href="/imoveis">Imóveis</Link> para começar.
             </>
@@ -59,82 +60,85 @@ async function Conteudo({ searchParams }: Pick<PageProps<"/calendario">, "search
     );
   }
 
-  const todos = valor("imovel") === "todos";
-  const escolhido = imoveis.find((i) => i.id === Number(valor("imovel"))) ?? imoveis[0];
-  const papeis: Papeis = {
-    reservar: pode(papel, "reserva", "escrever"),
-    bloquear: pode(papel, "calendario", "escrever"),
-    ajustar: pode(papel, "precos", "escrever"),
-    verValores: pode(papel, "reserva_valores", "ler"),
+  const all = param("property") === "all";
+  const chosen = properties.find((i) => i.id === Number(param("property"))) ?? properties[0];
+  const abilities: Abilities = {
+    reserve: can(role, "reservation", "write"),
+    block: can(role, "calendar", "write"),
+    adjust: can(role, "prices", "write"),
+    canSeeAmounts: can(role, "reservation_amounts", "read"),
+    pickCustomer: can(role, "customer", "read"),
+    createCustomer: can(role, "customer", "write"),
   };
-  const canais = listarCanais(db);
-  const alvo: number | "todos" = todos ? "todos" : escolhido.id;
-  const unico = todos ? null : calendarioDoMes(db, u, escolhido.id, mes);
-  const varios = todos ? linhaDoTempo(db, u, imoveis.map((i) => i.id), mes) : null;
+  const channels = listChannels(db);
+  const customers = abilities.reserve ? customerOptions(db, u) : [];
+  const target: number | "all" = all ? "all" : chosen.id;
+  const unique = all ? null : monthCalendar(db, u, chosen.id, month);
+  const several = all ? timeline(db, u, properties.map((i) => i.id), month) : null;
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-extrabold tracking-tight capitalize">
-          {NOMES_MES[mes.mes - 1]} {mes.ano}
+          {MONTH_NAMES[month.month - 1]} {month.year}
         </h1>
         <nav aria-label="Mês" className="flex gap-1">
-          <Link aria-label="Mês anterior" className={buttonVariants({ variant: "outline", size: "icon" })} href={href(deslocarMes(mes, -1), alvo)}>
+          <Link aria-label="Mês anterior" className={buttonVariants({ variant: "outline", size: "icon" })} href={href(shiftMonth(month, -1), target)}>
             <ChevronLeft aria-hidden />
           </Link>
-          <Link className={buttonVariants({ variant: "outline" })} href={href(mesDaData(hoje), alvo)}>
+          <Link className={buttonVariants({ variant: "outline" })} href={href(monthOfDate(today), target)}>
             Hoje
           </Link>
-          <Link aria-label="Próximo mês" className={buttonVariants({ variant: "outline", size: "icon" })} href={href(deslocarMes(mes, 1), alvo)}>
+          <Link aria-label="Próximo mês" className={buttonVariants({ variant: "outline", size: "icon" })} href={href(shiftMonth(month, 1), target)}>
             <ChevronRight aria-hidden />
           </Link>
         </nav>
       </div>
 
       <nav aria-label="Imóveis" className="flex flex-wrap gap-2">
-        {imoveis.length > 1 ? (
+        {properties.length > 1 ? (
           <Link
-            href={href(mes, "todos")}
-            aria-current={todos ? "page" : undefined}
-            className={buttonVariants({ variant: todos ? "default" : "outline" })}
+            href={href(month, "all")}
+            aria-current={all ? "page" : undefined}
+            className={buttonVariants({ variant: all ? "default" : "outline" })}
           >
             Todos lado a lado
           </Link>
         ) : null}
-        {imoveis.map((i) => (
+        {properties.map((i) => (
           <Link
             key={i.id}
-            href={href(mes, i.id)}
-            aria-current={!todos && i.id === escolhido.id ? "page" : undefined}
-            className={buttonVariants({ variant: !todos && i.id === escolhido.id ? "default" : "outline" })}
+            href={href(month, i.id)}
+            aria-current={!all && i.id === chosen.id ? "page" : undefined}
+            className={buttonVariants({ variant: !all && i.id === chosen.id ? "default" : "outline" })}
           >
-            {i.nome}
+            {i.name}
           </Link>
         ))}
       </nav>
 
-      {varios ? (
-        <LinhaDoTempo
-          linhas={varios.imoveis.map((l) => ({ id: l.imovel.id, nome: l.imovel.nome, dias: l.dias }))}
-          hoje={hoje}
-          hrefDoDia={(id, d) => href(mes, id, d)}
+      {several ? (
+        <Timeline
+          rows={several.properties.map((l) => ({ id: l.property.id, name: l.property.name, days: l.days }))}
+          today={today}
+          dayHref={(id, d) => href(month, id, d)}
         />
-      ) : unico && unico.ok ? (
+      ) : unique && unique.ok ? (
         <>
-          <GradeMes
-            dias={unico.dias}
-            reservas={unico.reservas}
-            bloqueios={unico.bloqueios}
-            hoje={hoje}
-            selecionado={diaParam}
-            hrefDoDia={(d) => href(mes, escolhido.id, d)}
+          <MonthGrid
+            days={unique.days}
+            reservations={unique.reservations}
+            blocks={unique.blocks}
+            today={today}
+            selected={dayParam}
+            dayHref={(d) => href(month, chosen.id, d)}
           />
-          <ListasDoMes reservas={unico.reservas} bloqueios={unico.bloqueios} ajustes={unico.ajustes} papeis={papeis} />
+          <MonthLists reservations={unique.reservations} blocks={unique.blocks} adjustments={unique.adjustments} abilities={abilities} />
         </>
       ) : null}
 
-      {papeis.reservar || papeis.bloquear || papeis.ajustar ? (
-        <Paineis imoveis={imoveis} imovelAtual={escolhido.id} canais={canais} dia={diaParam} papeis={papeis} />
+      {abilities.reserve || abilities.block || abilities.adjust ? (
+        <Panels properties={properties} currentProperty={chosen.id} channels={channels} customers={customers} day={dayParam} reservationCount={unique?.ok ? unique.reservations.length : 0} abilities={abilities} />
       ) : null}
     </div>
   );

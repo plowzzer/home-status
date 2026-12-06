@@ -2,8 +2,8 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   const { getDb } = await import("./db/client");
-  const { aplicarMigracoes, registrarInicio } = await import("./db/migrar");
+  const { applyMigrations, recordStart } = await import("./db/migrate");
   const db = getDb();
-  aplicarMigracoes(db);
-  registrarInicio(db);
+  applyMigrations(db);
+  recordStart(db);
 }

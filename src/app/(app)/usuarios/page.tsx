@@ -2,114 +2,114 @@ import { Suspense } from "react";
 import { KeyRound, UserCheck, UserX } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Button } from "@/components/ui/button";
-import { Campo, Entrada, Seletor } from "@/components/ui/campo";
-import { Formulario } from "@/app/acesso/formulario";
-import { acaoAlternarAtivo, acaoConvidar, acaoGerarLinkRecuperacao } from "@/app/acesso/actions";
-import { acaoLiberarImoveis } from "@/app/calendario-acoes/actions";
-import { imoveisDaEquipe, listarImoveis } from "@/lib/calendario/servico";
-import { listarConvitesPendentes, listarUsuarios } from "@/lib/acesso/servico";
-import { exigirPode } from "@/lib/acesso/sessao";
+import { Field, TextInput, SelectInput } from "@/components/ui/field";
+import { Form } from "@/app/access/form";
+import { toggleActiveAction, inviteAction, generateRecoveryLinkAction } from "@/app/access/actions";
+import { grantPropertiesAction } from "@/app/calendar-actions/actions";
+import { staffProperties, listProperties } from "@/lib/calendar/service";
+import { listPendingInvitations, listUsers } from "@/lib/access/service";
+import { requireAccess } from "@/lib/access/session";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
 
-const ROTULO: Record<string, string> = { dono: "Dono", gestor: "Gestor", equipe: "Equipe" };
+const LABELS: Record<string, string> = { owner: "Dono", manager: "Gestor", staff: "Equipe" };
 
-export default function Usuarios() {
+export default function Users() {
   return (
     <Suspense>
-      <Conteudo />
+      <Content />
     </Suspense>
   );
 }
 
-async function Conteudo() {
-  const eu = await exigirPode("usuarios");
+async function Content() {
+  const me = await requireAccess("users");
   const db = getDb();
-  const usuarios = listarUsuarios(db);
-  const convites = listarConvitesPendentes(db);
-  const imoveis = listarImoveis(db, eu);
+  const users = listUsers(db);
+  const invitations = listPendingInvitations(db);
+  const properties = listProperties(db, me);
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <h1 className="text-2xl font-extrabold tracking-tight">Usuários</h1>
 
-      <section className="bg-card flex flex-col gap-4 rounded-lg border p-5" aria-labelledby="convidar">
-        <h2 id="convidar" className="font-bold">
+      <section className="bg-card flex flex-col gap-4 rounded-lg border p-5" aria-labelledby="invite">
+        <h2 id="invite" className="font-bold">
           Convidar alguém
         </h2>
-        <Formulario action={acaoConvidar} rotuloBotao="Criar convite">
+        <Form action={inviteAction} buttonLabel="Criar convite">
           <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
-            <Campo rotulo="E-mail">
-              <Entrada name="email" type="email" required />
-            </Campo>
-            <Campo rotulo="Papel">
-              <Seletor name="papel" defaultValue="equipe">
-                <option value="gestor">Gestor</option>
-                <option value="equipe">Equipe</option>
-              </Seletor>
-            </Campo>
+            <Field label="E-mail">
+              <TextInput name="email" type="email" required />
+            </Field>
+            <Field label="Papel">
+              <SelectInput name="role" defaultValue="staff">
+                <option value="manager">Gestor</option>
+                <option value="staff">Equipe</option>
+              </SelectInput>
+            </Field>
           </div>
-        </Formulario>
-        {convites.length > 0 ? (
+        </Form>
+        {invitations.length > 0 ? (
           <ul className="text-muted-foreground text-sm">
-            {convites.map((c) => (
+            {invitations.map((c) => (
               <li key={c.id}>
-                Convite pendente: {c.email} ({c.papel ? ROTULO[c.papel] : ""}), vale até {c.expiraEm.toLocaleDateString("pt-BR")}
+                Convite pendente: {c.email} ({c.role ? LABELS[c.role] : ""}), vale até {c.expiresAt.toLocaleDateString("pt-BR")}
               </li>
             ))}
           </ul>
         ) : null}
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="lista">
-        <h2 id="lista" className="font-bold">
+      <section className="flex flex-col gap-3" aria-labelledby="list">
+        <h2 id="list" className="font-bold">
           Quem tem acesso
         </h2>
         <ul className="flex flex-col gap-3">
-          {usuarios.map((u) => (
+          {users.map((u) => (
             <li key={u.id} className="bg-card flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
-                    {u.nome} {u.id === eu.id ? <span className="text-muted-foreground font-normal">(você)</span> : null}
+                    {u.name} {u.id === me.id ? <span className="text-muted-foreground font-normal">(você)</span> : null}
                   </p>
                   <p className="text-muted-foreground truncate text-sm">
-                    {u.email} · {ROTULO[u.papel]}
-                    {u.ativo ? "" : " · desativado"}
+                    {u.email} · {LABELS[u.role]}
+                    {u.active ? "" : " · desativado"}
                   </p>
                 </div>
-                {u.id !== eu.id ? (
-                  <form action={acaoAlternarAtivo.bind(null, u.id, !u.ativo)}>
+                {u.id !== me.id ? (
+                  <form action={toggleActiveAction.bind(null, u.id, !u.active)}>
                     <Button type="submit" variant="outline" size="sm">
-                      {u.ativo ? <UserX aria-hidden /> : <UserCheck aria-hidden />}
-                      {u.ativo ? "Desativar" : "Reativar"}
+                      {u.active ? <UserX aria-hidden /> : <UserCheck aria-hidden />}
+                      {u.active ? "Desativar" : "Reativar"}
                     </Button>
                   </form>
                 ) : null}
               </div>
-              {u.papel === "equipe" ? (
-                <Formulario action={acaoLiberarImoveis.bind(null, u.id)} rotuloBotao="Salvar imóveis liberados" variante="outline">
+              {u.role === "staff" ? (
+                <Form action={grantPropertiesAction.bind(null, u.id)} buttonLabel="Salvar imóveis liberados" variant="outline">
                   <fieldset className="flex flex-col gap-2">
                     <legend className="text-sm font-semibold">Imóveis liberados</legend>
-                    {imoveis.length === 0 ? (
+                    {properties.length === 0 ? (
                       <p className="text-muted-foreground text-sm">Cadastre um imóvel primeiro.</p>
                     ) : (
-                      imoveis.map((i) => (
+                      properties.map((i) => (
                         <label key={i.id} className="flex items-center gap-2 text-sm">
-                          <input type="checkbox" name="imovel" value={i.id} defaultChecked={imoveisDaEquipe(db, u.id).includes(i.id)} className="size-4" />
-                          {i.nome}
+                          <input type="checkbox" name="property" value={i.id} defaultChecked={staffProperties(db, u.id).includes(i.id)} className="size-4" />
+                          {i.name}
                         </label>
                       ))
                     )}
                   </fieldset>
-                </Formulario>
+                </Form>
               ) : null}
-              {u.ativo ? (
-                <Formulario action={acaoGerarLinkRecuperacao.bind(null, u.id)} rotuloBotao="Gerar link de nova senha" variante="outline">
+              {u.active ? (
+                <Form action={generateRecoveryLinkAction.bind(null, u.id)} buttonLabel="Gerar link de nova senha" variant="outline">
                   <span className="text-muted-foreground flex items-center gap-1.5 text-xs">
                     <KeyRound className="size-3.5" aria-hidden /> Para quem esqueceu a senha, sem depender de e-mail.
                   </span>
-                </Formulario>
+                </Form>
               ) : null}
             </li>
           ))}

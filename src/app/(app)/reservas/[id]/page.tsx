@@ -1,0 +1,216 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Trash2 } from "lucide-react";
+import { getDb } from "@/db/client";
+import { Form } from "@/app/access/form";
+import { CopyButton } from "@/app/access/copy-button";
+import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction } from "@/app/reservation-actions/actions";
+import { CustomerPicker } from "@/components/customer-picker";
+import { Button } from "@/components/ui/button";
+import { Field, SelectInput, TextInput } from "@/components/ui/field";
+import { can, type Role } from "@/lib/access/policies";
+import { requireAccess } from "@/lib/access/session";
+import { customerOptions } from "@/lib/customers/service";
+import { getReservationDetail } from "@/lib/reservations/service";
+import { CANCELLERS, CANCELLER_LABEL } from "@/lib/domain/cancellation";
+import { formatDateBr, nightsBetween, todayIn } from "@/lib/domain/dates";
+import { formatCurrency } from "@/lib/domain/money";
+
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
+export default function ReservationPage({ params }: PageProps<"/reservas/[id]">) {
+  return (
+    <Suspense>
+      <Content params={params} />
+    </Suspense>
+  );
+}
+
+const dateTimeBr = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: process.env.TZ ?? "America/Sao_Paulo" });
+
+async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) {
+  const u = await requireAccess("reservation");
+  const role = u.role as Role;
+  const db = getDb();
+  const { id } = await params;
+  const result = getReservationDetail(db, u, Number(id));
+  if (!result.ok) notFound();
+  const r = result.reservation;
+  const today = todayIn(process.env.TZ ?? "America/Sao_Paulo");
+  const canLink = can(role, "reservation", "write") && can(role, "customer", "read");
+  const options = canLink ? customerOptions(db, u) : [];
+  const nights = nightsBetween(r.checkIn, r.checkOut);
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-8">
+      <div className="flex flex-col gap-1">
+        <Link href={`/calendario?property=${r.property.id}&month=${r.checkIn.slice(0, 7)}`} className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
+          ← Calendário
+        </Link>
+        <h1 className="text-2xl font-extrabold tracking-tight">
+          {r.property.name}: {formatDateBr(r.checkIn)} → {formatDateBr(r.checkOut)}
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · {r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
+          {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
+        </p>
+        {r.cancelled ? <p className="text-destructive text-sm font-semibold">Reserva cancelada: as datas estão livres.</p> : null}
+      </div>
+
+      <section aria-labelledby="cliente" className="bg-card flex flex-col gap-3 rounded-lg border p-4">
+        <h2 id="cliente" className="font-bold">
+          Cliente
+        </h2>
+        {r.customer ? (
+          <p className="text-sm">
+            {can(role, "customer", "read") ? (
+              <Link href={`/clientes/${r.customer.id}`} className="text-primary font-semibold underline-offset-4 hover:underline">
+                {r.customer.name}
+              </Link>
+            ) : (
+              <span className="font-semibold">{r.customer.name}</span>
+            )}
+          </p>
+        ) : (
+          <p className="text-muted-foreground text-sm">Reserva sem cliente.</p>
+        )}
+        {r.customerDetails ? (
+          <dl className="grid gap-1 text-sm sm:grid-cols-[8rem_1fr]">
+            <dt className="text-muted-foreground">Contato</dt>
+            <dd>{r.customerDetails.contact || "—"}</dd>
+            <dt className="text-muted-foreground">Documento</dt>
+            <dd>{r.customerDetails.document || "—"}</dd>
+            <dt className="text-muted-foreground">Observação</dt>
+            <dd className="whitespace-pre-wrap">{r.customerDetails.remarks || "—"}</dd>
+            {r.customerDetails.doNotAcceptAgain ? (
+              <dd className="text-destructive font-semibold sm:col-span-2">Marcado como &ldquo;não aceitar de novo&rdquo;.</dd>
+            ) : null}
+          </dl>
+        ) : null}
+        {canLink ? (
+          <Form key={`c${r.customer?.id ?? 0}`} action={linkCustomerAction.bind(null, r.id)} buttonLabel="Salvar cliente da reserva" variant="outline">
+            <CustomerPicker options={options} initial={r.customer?.id ?? null} allowNew={false} />
+          </Form>
+        ) : null}
+      </section>
+
+      {r.cancellation ? (
+        <section aria-labelledby="desistencia" className="bg-card flex flex-col gap-1 rounded-lg border p-4 text-sm">
+          <h2 id="desistencia" className="font-bold">
+            Desistência
+          </h2>
+          <p>
+            {r.cancellation.cancelledBy ? CANCELLER_LABEL[r.cancellation.cancelledBy] : "—"} desistiu
+            {r.cancellation.date ? ` em ${formatDateBr(r.cancellation.date)}` : ""}.
+          </p>
+          {r.cancellation.retainedAmountCents !== undefined ? <p className="text-muted-foreground">Valor retido: {formatCurrency(r.cancellation.retainedAmountCents)}</p> : null}
+        </section>
+      ) : null}
+
+      {!r.cancelled && can(role, "cancellation", "write") ? (
+        <section aria-labelledby="registrar-desistencia" className="bg-card flex flex-col gap-4 rounded-lg border p-4">
+          <h2 id="registrar-desistencia" className="font-bold">
+            Registrar desistência
+          </h2>
+          <p className="text-muted-foreground text-sm">A reserva fica marcada como cancelada e as datas voltam a ficar livres.</p>
+          <Form action={registerCancellationAction.bind(null, r.id)} buttonLabel="Registrar desistência" variant="outline">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Quem desistiu">
+                <SelectInput name="cancelledBy" defaultValue="guest">
+                  {CANCELLERS.map((c) => (
+                    <option key={c} value={c}>
+                      {CANCELLER_LABEL[c]}
+                    </option>
+                  ))}
+                </SelectInput>
+              </Field>
+              <Field label="Data da desistência">
+                <TextInput name="date" type="date" defaultValue={today} required />
+              </Field>
+              {r.grossAmountCents !== undefined ? (
+                <Field label="Valor retido (R$)" hint="Em branco: nada retido.">
+                  <TextInput name="retained" inputMode="decimal" placeholder="0,00" />
+                </Field>
+              ) : null}
+            </div>
+          </Form>
+        </section>
+      ) : null}
+
+      {r.notes ? (
+        <section aria-labelledby="anotacoes" className="flex flex-col gap-3">
+          <h2 id="anotacoes" className="font-bold">
+            Anotações
+          </h2>
+          {r.notes.length === 0 ? (
+            <p className="text-muted-foreground text-sm">Nenhuma anotação ainda.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {r.notes.map((n) => (
+                <li key={n.id} className="bg-card flex items-start gap-3 rounded-lg border p-3 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="whitespace-pre-wrap">{n.text}</p>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                      {n.author ?? "Usuário removido"} · {dateTimeBr.format(n.createdAt)}
+                    </p>
+                  </div>
+                  {can(role, "note", "write") ? (
+                    <form action={removeNoteAction.bind(null, n.id)}>
+                      <Button type="submit" variant="outline" size="sm">
+                        <Trash2 aria-hidden /> Remover
+                      </Button>
+                    </form>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          {can(role, "note", "write") ? (
+            <Form key={String(r.notes.length)} action={addNoteAction.bind(null, r.id)} buttonLabel="Salvar anotação" variant="outline">
+              <Field label="Nova anotação">
+                <textarea
+                  name="text"
+                  rows={3}
+                  maxLength={2000}
+                  required
+                  className="border-input bg-card focus-visible:ring-ring/40 w-full rounded-md border px-3.5 py-2.5 text-sm font-normal outline-none focus-visible:ring-4"
+                />
+              </Field>
+            </Form>
+          ) : null}
+        </section>
+      ) : null}
+
+      {r.messages ? (
+        <section aria-labelledby="mensagens" className="flex flex-col gap-3">
+          <h2 id="mensagens" className="font-bold">
+            Mensagens prontas
+          </h2>
+          {r.messages.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              Este imóvel ainda não tem modelos. Crie um em{" "}
+              <Link href="/modelos" className="text-primary font-semibold underline">
+                Modelos
+              </Link>
+              .
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {r.messages.map((m) => (
+                <li key={m.id} className="bg-card flex flex-col gap-2 rounded-lg border p-3 text-sm">
+                  <div className="flex items-center gap-2">
+                    <p className="min-w-0 flex-1 font-semibold">{m.title}</p>
+                    <CopyButton text={m.text} />
+                  </div>
+                  <p className="text-muted-foreground whitespace-pre-wrap">{m.text}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+    </div>
+  );
+}

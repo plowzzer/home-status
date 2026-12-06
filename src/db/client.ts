@@ -4,12 +4,12 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import * as schema from "./schema";
 
-export type Db = ReturnType<typeof criarDb>;
+export type Db = ReturnType<typeof createDb>;
 
 /** Abre o SQLite com as opções que o app assume: WAL, chaves estrangeiras e espera por trava. */
-export function criarDb(caminho: string) {
-  if (caminho !== ":memory:") mkdirSync(dirname(caminho), { recursive: true });
-  const sqlite = new Database(caminho);
+export function createDb(path: string) {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const sqlite = new Database(path);
   sqlite.pragma("journal_mode = WAL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");
@@ -17,14 +17,14 @@ export function criarDb(caminho: string) {
   return drizzle(sqlite, { schema });
 }
 
-export function caminhoDoBanco() {
+export function databasePath() {
   return process.env.DATABASE_PATH ?? "./data/app.db";
 }
 
 // Uma conexão por processo; em desenvolvimento o cache global evita abrir outra a cada recarga.
-const globalComDb = globalThis as typeof globalThis & { __db?: Db };
+const globalWithDb = globalThis as typeof globalThis & { __db?: Db };
 
 export function getDb(): Db {
-  globalComDb.__db ??= criarDb(caminhoDoBanco());
-  return globalComDb.__db;
+  globalWithDb.__db ??= createDb(databasePath());
+  return globalWithDb.__db;
 }
