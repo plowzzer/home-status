@@ -1,0 +1,110 @@
+# Gestão de Imóveis de Temporada
+
+Sistema self-hosted para quem aluga imóveis por temporada em vários canais (Airbnb, Booking, aluguel direto) e precisa controlar reservas, clientes, feedbacks e finanças num só lugar, inclusive o que acontece fora das plataformas.
+
+## Language
+
+### Imóveis e calendário
+
+**Imóvel**:
+A unidade alugável do sistema: sempre a propriedade inteira, nunca partes dela.
+_Avoid_: Propriedade, unidade, anúncio, listing, quarto
+
+**Preço-base**:
+O valor da noite de um **Imóvel** quando nenhum **Ajuste de preço** se aplica.
+_Avoid_: Tarifa, diária padrão
+
+**Ajuste de preço**:
+Um valor de noite diferente do **Preço-base** para uma data ou período, com estadia mínima opcional.
+_Avoid_: Temporada, regra de preço, override
+
+**Bloqueio**:
+Período em que o **Imóvel** não aceita **Reserva**, com um motivo em texto livre e sem valor financeiro.
+_Avoid_: Trava, indisponibilidade
+
+**Feed iCal**:
+O calendário de um **Imóvel** trocado com um **Canal**: importado (traz as ocupações do Canal) ou exportado (publica as do sistema).
+_Avoid_: Sincronização, integração
+
+### Reservas e clientes
+
+**Canal**:
+A origem de uma reserva: uma plataforma (Airbnb, Booking) ou aluguel direto/pessoal.
+_Avoid_: Plataforma, fonte, origem
+
+**Reserva**:
+A ocupação de um **Imóvel** por noites inteiras, da data de entrada à de saída, vinda de um **Canal**. Está Confirmada, Concluída ou Cancelada.
+_Avoid_: Aluguel, booking, estadia
+
+**Reserva incompleta**:
+**Reserva** criada por um **Feed iCal** importado, que traz só as datas e fica marcada até você informar cliente e valor. Se o evento some do feed, ela vai para revisão em vez de ser cancelada sozinha.
+_Avoid_: Reserva provisória, pendente
+
+**Desistência**:
+O cancelamento de uma **Reserva**, que registra quem desistiu (hóspede, anfitrião ou plataforma), quando, e o valor retido, se houver. A **Reserva** permanece no histórico e libera as datas.
+_Avoid_: Cancelamento (como conceito separado), no-show
+
+**Cliente**:
+Pessoa que se hospeda ou aluga, com contato e documento opcionais e uma marca de "não aceitar de novo". Uma **Reserva** pode existir sem **Cliente**.
+_Avoid_: Hóspede, contato
+
+**Anotação**:
+Texto datado numa **Reserva**, com o que foi combinado com o **Cliente**.
+_Avoid_: Mensagem, conversa
+
+**Modelo de mensagem**:
+Texto pronto de um **Imóvel**, preenchido com dados da **Reserva**, para você copiar e colar na plataforma.
+_Avoid_: Template, resposta rápida
+
+### Feedback
+
+**Feedback**:
+A avaliação de uma **Reserva**: nota geral, texto e **Temas** marcados.
+_Avoid_: Avaliação, review
+
+**Tema**:
+Um assunto avaliável (limpeza, localização, cama...) marcado num **Feedback** como positivo ou negativo.
+_Avoid_: Tag, categoria
+
+### Itens
+
+**Item**:
+Algo que existe num **Imóvel**, com quantidade, estado e nível mínimo.
+_Avoid_: Utensílio, bem, estoque
+
+**Lista de reposição**:
+Os **Itens** de um **Imóvel** abaixo do nível mínimo.
+_Avoid_: Lista de compras
+
+### Finanças
+
+**Lançamento**:
+Uma entrada ou saída de dinheiro, contada na data em que o dinheiro entra ou sai. Pode ou não estar ligada a um **Imóvel** e a uma **Reserva**.
+_Avoid_: Transação, despesa, receita (como entidades separadas)
+
+**Valor bruto**:
+O total da **Reserva** antes da **Taxa da plataforma**.
+_Avoid_: Valor total
+
+**Taxa da plataforma**:
+A saída ligada a uma **Reserva** que representa o que o **Canal** reteve. O repasse líquido entra como outro **Lançamento**.
+_Avoid_: Comissão
+
+### Acesso
+
+**Usuário**:
+Pessoa com login no sistema, com um **Papel**.
+_Avoid_: Conta, membro
+
+**Papel**:
+O nível de acesso de um **Usuário**: Dono (tudo), Gestor (opera reservas e vê valores, sem financeiro nem usuários) ou Equipe (só calendário e dados operacionais dos **Imóveis** liberados, sem valores nem contato de **Cliente**).
+_Avoid_: Permissão, perfil, role
+
+## Relationships
+
+- Um **Imóvel** tem muitas **Reservas**, **Bloqueios**, **Ajustes de preço**, **Itens** e **Modelos de mensagem**
+- Uma **Reserva** vem de exatamente um **Canal**, pertence a um **Imóvel** e pode ter um **Cliente**
+- Uma **Reserva** tem muitas **Anotações** e no máximo um **Feedback**
+- Uma **Reserva** pode virar uma **Desistência**
+- Um **Feedback** tem muitos **Temas**
+- Um **Lançamento** pode se ligar a um **Imóvel** e a uma **Reserva**- Um **Usuário** tem um **Papel** e, se for Equipe, acessa só alguns **Imóveis**

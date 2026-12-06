@@ -1,0 +1,145 @@
+# Plano de implementação da v1
+
+Baseado em [GLOSSARY.md](../GLOSSARY.md) e nos ADRs em [docs/adr/](adr/). Os termos em **negrito** seguem o glossário.
+
+## Princípios
+
+- **Fatias verticais.** Cada fase termina com algo que você usa de ponta a ponta no navegador (tela, regra, banco), não com uma camada pronta.
+- **Regras de domínio isoladas e testadas primeiro (TDD).** Conflito de datas, saldo da **Reserva**, reconciliação do **Feed iCal** e visibilidade por **Papel** ficam em módulos puros, sem Next.js nem banco nas assinaturas, testados com Vitest. As telas só chamam esses módulos.
+- **Um único ponto de autorização.** Toda leitura de dados passa por uma camada que conhece o **Papel** do **Usuário** e devolve só o que ele pode ver (Equipe nunca recebe valores nem contato de **Cliente**). Filtrar na tela não basta.
+- **Dinheiro em centavos inteiros (BRL).** Datas de estadia como data simples `AAAA-MM-DD`, sem hora nem fuso. Um fuso configurável só serve para "hoje".
+- **Intervalo meio aberto.** Uma **Reserva** ocupa `[entrada, saída)`: saída e entrada no mesmo dia não conflitam, igual ao iCal.
+
+## Interface: ui-sdk e gráficos do shadcn
+
+Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn chart](https://ui.shadcn.com/docs/components/base/chart).
+
+**ui-sdk (componentes e comportamento):**
+
+- Pacotes `@ui-sdk/react` e `@ui-sdk/core` (o core é peer dependency). Exige React 19 e `@types/react` 19.2.10 ou mais novo. A documentação está em **beta**: as APIs podem mudar.
+- Sem provider obrigatório. Cada componente é importado do próprio caminho (`@ui-sdk/react/dialog`, `@ui-sdk/react/tabs`...), não existe import raiz. Os módulos já trazem `"use client"`, então podem ser renderizados direto de uma página de servidor; só os nossos componentes que guardam estado ou callbacks precisam da diretiva.
+- Os componentes vêm **sem estilo**. Cada parte tem `data-slot` e expõe o estado em atributos (`data-*`, `aria-*`), então o estilo é nosso, com Tailwind e variantes de atributo. Com Tailwind, o CSS padrão opcional `@ui-sdk/core/web.css` é importado depois do Tailwind, numa camada (a ordem exata está na página de instalação).
+- Cobre quase tudo que as telas pedem: Calendar, Date Picker, Dialog, Drawer, Combobox, Select, Tabs, Menu, Toast, Field, Input, Timeline, Tree, Pagination, Segmented Control, Progress, Rating, Meter.
+- A documentação lida não cita shadcn/ui, e não há página dedicada ao Next.js: a integração com o App Router é inferida das páginas de instalação e de renderização no servidor.
+
+**Gráficos (shadcn chart):** `ChartContainer`, `ChartTooltip` e `ChartLegend` sobre o **Recharts v3**, que o shadcn não encapsula. As cores vêm de variáveis CSS (`--chart-1`...) ligadas por `ChartConfig`. O `ChartContainer` exige altura mínima. Usado em: resultado por mês e por canal (Fase 4), nota ao longo do tempo e temas (Fase 6) e ocupação no calendário.
+
+**A conferir na Fase 0, não de memória:**
+
+- Se o `shadcn add chart` exige `shadcn init` (arquivo `components.json`) e Tailwind v4, e se a variante "Base UI" da página muda algo para o gráfico, que a documentação não mostra usando Radix nem Base UI.
+- A origem do pacote `@ui-sdk/*` (a página não diz o publicador; o repositório de código aponta para `vercel-labs/ui`). Verificar a autenticidade no registro antes de instalar, como em qualquer dependência nova.
+- O contraste e o teclado dos componentes sem estilo, que passam a ser responsabilidade do nosso CSS.
+
+## Fase 0 — Esqueleto e deploy
+
+**Entrega:** uma tela vazia protegida servida de um container, com o banco num volume.
+
+- Next.js (App Router) + TypeScript, Drizzle + better-sqlite3, SQLite em modo WAL, migrações aplicadas na subida do container.
+- Tailwind, `@ui-sdk/react` + `@ui-sdk/core` e o componente `chart` do shadcn (Recharts v3), conforme a seção Interface, com uma tela de teste que renderiza um componente de cada.
+- `Dockerfile` e `docker-compose.yml` de exemplo: um serviço, um volume (`/data`), variáveis por ambiente (URL pública, SMTP, segredo de sessão).
+- Vitest configurado; um teste de fumaça no CI local.
+- Antes de escrever código Next.js, ler a documentação versionada dentro do pacote instalado, em vez de confiar na memória.
+
+**Pronto quando:** `docker compose up` sobe o app, o banco persiste depois de `down`/`up`.
+
+## Fase 1 — Acesso (Usuários, Papéis, convites)
+
+**Entrega:** primeiro acesso cria o Dono; o Dono convida Gestor e Equipe por link e e-mail.
+
+- Login por e-mail e senha (hash forte), sessão por cookie, limite de tentativas.
+- Convite por link com expiração, enviado por SMTP; recuperação de senha pelo mesmo caminho. Sem SMTP configurado, o app mostra o link do convite para o Dono copiar, para o deploy não travar.
+- Matriz **Papel** × recurso numa única tabela de políticas (Dono, Gestor, Equipe) e a lista de **Imóveis** liberados por Equipe.
+- Testes: tabela de políticas inteira (cada papel × cada recurso × ler/escrever).
+
+**Pronto quando:** uma conta Equipe de teste não consegue ver valores nem por URL direta nem pela API.
+
+## Fase 2 — Imóveis, calendário e Reservas (núcleo)
+
+**Entrega:** o calendário que você pediu, com preços, bloqueios e reservas manuais.
+
+- CRUD de **Imóvel** (nome, horários padrão de check-in e check-out, **Preço-base**).
+- **Ajuste de preço** por data ou período, com estadia mínima opcional.
+- **Bloqueio** com motivo livre.
+- **Reserva** manual: imóvel, **Canal**, entrada, saída, número de hóspedes, **Valor bruto** (sugerido pelo preço do calendário, editável).
+- Calendário mensal por imóvel e visão de vários imóveis lado a lado: reservas, bloqueios e preço por dia.
+- Regra de conflito (módulo puro): nenhuma **Reserva** ou **Bloqueio** sobrepõe outra Reserva. A checagem e a gravação acontecem na mesma transação, porque o SQLite não tem restrição de exclusão.
+- Estados Confirmada, Concluída (derivada da saída) e Cancelada.
+
+**Testes primeiro:** sobreposição, saída e entrada no mesmo dia, reserva que cruza mês, bloqueio sobre reserva existente, cancelada liberando datas.
+
+**Pronto quando:** você lança suas reservas atuais de um imóvel e o calendário bate com o do app da Airbnb.
+
+## Fase 3 — Clientes, Desistência, Anotações e Modelos
+
+**Entrega:** o histórico de quem se hospedou e o que foi combinado.
+
+- **Cliente** opcional e leve (nome, contato, documento, observação, marca "não aceitar de novo"), ligado à **Reserva**; busca por nome ao criar a reserva, sem detecção automática de duplicados.
+- **Desistência**: quem desistiu, quando, valor retido; a **Reserva** fica no histórico e libera as datas.
+- **Anotações** datadas na **Reserva**.
+- **Modelo de mensagem** por **Imóvel**, com campos da **Reserva** (nome, datas, horário), e botão de copiar o texto já preenchido.
+- Equipe nunca vê contato nem documento do **Cliente** (política da Fase 1).
+
+**Pronto quando:** uma reserva cancelada mostra quem desistiu e o valor retido, e o cliente marcado "não aceitar de novo" aparece com aviso ao criar nova reserva.
+
+## Fase 4 — Financeiro
+
+**Entrega:** o livro de entradas e saídas com relatórios por imóvel, mês e canal. Ver [ADR 0003](adr/0003-caixa-com-taxa-da-plataforma-como-saida.md).
+
+- **Lançamento**: data, valor, entrada ou saída, categoria, **Imóvel** opcional, **Reserva** opcional, observação.
+- Categorias iniciais (limpeza, utensílios, manutenção, condomínio, impostos, serviços, taxa de plataforma, outros), editáveis pelo Dono.
+- Atalho "recebi o repasse" na **Reserva**: cria a entrada líquida e a saída da **Taxa da plataforma** de uma vez.
+- Saldo a receber da **Reserva** derivado dos lançamentos ligados a ela, descontando a taxa. Regra definida em módulo puro, com testes (repasse líquido + taxa = bruto fecha em zero; repasse parcial; desistência com valor retido).
+- Relatórios: resultado por mês, por **Imóvel** e por **Canal** (bruto, taxa, líquido), despesas por categoria. Despesa sem imóvel aparece como "geral", sem rateio.
+- Só o Dono acessa o financeiro.
+
+**Pronto quando:** o resultado de um mês fechado que você já conhece bate com o relatório.
+
+## Fase 5 — Feed iCal (exportar e importar)
+
+**Entrega:** fim do overbooking entre canais. Ver [ADR 0002](adr/0002-ical-importado-vira-reserva-incompleta.md).
+
+- **Exportar:** uma URL pública por **Imóvel** com token aleatório (regenerável), só com datas ocupadas, sem dados de **Cliente**. Única rota pública do app; o resto exige login.
+- **Importar:** URL do feed por **Imóvel** e por **Canal**, lida em intervalo regular por um agendador dentro do próprio processo (sem serviço extra no container).
+- Reconciliação (módulo puro, testada com feeds reais anonimizados): evento novo cria **Reserva incompleta**; evento que sumiu vai para a fila "revisar"; evento que conflita com uma reserva já existente é marcado como conflito e nunca é descartado em silêncio.
+- Tela "revisar": completar a reserva incompleta (cliente, valor), confirmar o desaparecimento como **Desistência** ou manter.
+- Estado da última sincronização por feed, com erro visível quando a URL falha.
+
+**Risco a verificar antes de começar:** confirmar com a documentação oficial de cada plataforma como o iCal funciona (Airbnb e Booking), quais campos o feed traz e com que frequência a plataforma lê o seu feed exportado. Faço isso como pesquisa curta no início da fase, não de memória.
+
+**Pronto quando:** um feed real da Airbnb importa suas reservas e a Airbnb lê o seu feed exportado.
+
+## Fase 6 — Feedbacks e Itens
+
+**Entrega:** o "o que melhorar" e o inventário.
+
+- **Feedback** da **Reserva**: nota, texto, **Temas** positivos ou negativos; lista de **Temas** editável.
+- Painel por **Imóvel**: nota média no tempo, ranking de **Temas** negativos e positivos.
+- **Item** por **Imóvel**: nome, quantidade, estado (bom, gasto, quebrado), nível mínimo, ligação opcional ao **Lançamento** da compra.
+- **Lista de reposição**: itens abaixo do mínimo, por imóvel e geral.
+
+**Pronto quando:** o painel de um imóvel mostra os três temas mais citados como negativos.
+
+## Fase 7 — Endurecimento e documentação de deploy
+
+- Backup consistente do SQLite (comando de backup online, não cópia do arquivo em uso) e script de restauração.
+- Exportar e apagar os dados de um **Cliente** (LGPD).
+- Cabeçalhos de segurança, cookies seguros, limites de taxa na rota pública do iCal.
+- Documentação de deploy: `docker-compose` com Caddy (domínio e HTTPS automático), variáveis, backup agendado.
+- Testes ponta a ponta (Playwright) dos fluxos principais: primeiro acesso, criar reserva, conflito, repasse, importar iCal, acesso de Equipe.
+
+## Ordem e dependências
+
+```
+0 Esqueleto → 1 Acesso → 2 Núcleo (calendário/reservas)
+                              ├→ 3 Clientes e mensagens
+                              ├→ 4 Financeiro ──────────┐
+                              ├→ 5 iCal (depende de 2; usa 3 e 4 ao completar)
+                              └→ 6 Feedbacks e Itens (itens usam 4 se ligar compra)
+                                                        → 7 Endurecimento
+```
+
+As fases 3, 4, 5 e 6 só dependem da 2 (e da 1), então podem andar em paralelo depois dela. A 5 só fica totalmente útil depois das 3 e 4, porque completar uma reserva incompleta pede cliente e valor.
+
+## Fora da v1
+
+Quartos ou unidades internas, previstos e recorrências no financeiro, competência, rateio automático de despesas, preço por canal e por temporada, conversa completa de mensagens, multi-moeda, multi-idioma, e qualquer integração por API das plataformas.

@@ -1,0 +1,20 @@
+node_modules
+.next
+out
+dist
+coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# banco local e backups
+/data
+*.db
+*.db-wal
+*.db-shm
+
+# ambiente
+.env
+.env.*
+!.env.example
+
+.DS_Store
