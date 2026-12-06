@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
-import Link from "next/link";
-import { CalendarDays, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Users, Wallet, Building2 } from "lucide-react";
+import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Users, Wallet, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/access/actions";
 import { can, type Role, type Resource } from "@/lib/access/policies";
 import { requireUser } from "@/lib/access/session";
+import { NavLink } from "./nav-link";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -12,12 +12,13 @@ export const instant = false;
 const ROLE_LABEL: Record<Role, string> = { owner: "Dono", manager: "Gestor", staff: "Equipe" };
 
 const MENU: { href: string; label: string; resource: Resource; icon: typeof Users }[] = [
-  { href: "/", label: "Painel", resource: "dashboard", icon: LayoutDashboard },
+  { href: "/", label: "Esta semana", resource: "dashboard", icon: LayoutDashboard },
   { href: "/calendario", label: "Calendário", resource: "calendar", icon: CalendarDays },
-  { href: "/imoveis", label: "Imóveis", resource: "property", icon: Home },
+  { href: "/reservas", label: "Reservas", resource: "reservation", icon: CalendarCheck },
   { href: "/clientes", label: "Clientes", resource: "customer", icon: Contact },
-  { href: "/modelos", label: "Modelos", resource: "message", icon: MessageSquareText },
   { href: "/financeiro", label: "Financeiro", resource: "finance", icon: Wallet },
+  { href: "/modelos", label: "Modelos de mensagem", resource: "message", icon: MessageSquareText },
+  { href: "/imoveis", label: "Imóveis e preços", resource: "property", icon: Home },
   { href: "/usuarios", label: "Usuários", resource: "users", icon: Users },
 ];
 
@@ -36,7 +37,7 @@ async function Shell({ children }: { children: ReactNode }) {
   const items = MENU.filter((i) => can(role, i.resource, "read"));
   return (
     <div className="flex flex-1 flex-col md:flex-row">
-      <aside className="bg-card flex shrink-0 flex-col gap-4 border-b p-4 md:w-60 md:border-r md:border-b-0">
+      <aside className="bg-card flex shrink-0 flex-col gap-4 border-b p-4 md:w-62 md:border-r md:border-b-0">
         <div className="flex items-center gap-2.5 font-extrabold tracking-tight">
           <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-md">
             <Building2 className="size-5" aria-hidden />
@@ -45,13 +46,9 @@ async function Shell({ children }: { children: ReactNode }) {
         </div>
         <nav aria-label="Principal" className="flex gap-1 md:flex-col">
           {items.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="hover:bg-secondary hover:text-secondary-foreground flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-semibold"
-            >
-              <Icon className="size-4" aria-hidden /> {label}
-            </Link>
+            <NavLink key={href} href={href}>
+              <Icon className="size-[18px]" aria-hidden /> {label}
+            </NavLink>
           ))}
         </nav>
         <div className="mt-auto flex items-center gap-2 text-sm md:flex-col md:items-stretch">

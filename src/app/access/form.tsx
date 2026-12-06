@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useEffect, type ReactNode } from "react";
 import { Check, CircleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "./state";
+import { useCloseDrawer } from "@/components/form-drawer";
 import { CopyButton } from "./copy-button";
 
 export function Form({
@@ -18,6 +19,10 @@ export function Form({
   variant?: "default" | "outline";
 }) {
   const [state, send, pending] = useActionState(action, undefined);
+  const closeDrawer = useCloseDrawer();
+  useEffect(() => {
+    if (state?.done) closeDrawer?.();
+  }, [state, closeDrawer]);
   return (
     <form action={send} className="flex flex-col gap-4">
       {children}

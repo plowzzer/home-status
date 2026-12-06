@@ -1,10 +1,10 @@
 import { and, asc, eq, gt, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { priceAdjustment, block, channel, customer, property, reservation, user, userProperty } from "@/db/schema";
+import { priceAdjustment, block, channel, customer, note, property, reservation, user, userProperty } from "@/db/schema";
 import { can, type Role } from "@/lib/access/policies";
-import { buildMonth, type CalendarDay } from "@/lib/domain/calendar";
+import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
-import { dateInMonth, daysInMonth, isDate, nightsBetween, addDays, type DateString, type Month } from "@/lib/domain/dates";
+import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, type DateString, type Month } from "@/lib/domain/dates";
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
 import { minimumStayAtCheckIn, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
 
@@ -181,7 +181,11 @@ export type ReservationData = {
   customerId?: number | null;
   /** Cria o Cliente junto com a Reserva, na mesma transação (opcional; vale só se não houver clienteId). */
   newCustomer?: { name: string; contact?: string };
+  /** Anotação inicial da reserva (opcional; precisa poder gravar anotações). */
+  note?: string;
 };
+
+const MAX_NOTE_LENGTH = 2000;
 
 export function createReservation(db: Db, actor: Actor, d: ReservationData, now = new Date()): { ok: true; id: number; warning?: string } | Failure {
   if (!can(actor.role, "reservation", "write")) return noPermission;
@@ -212,6 +216,12 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
     inlineCustomer = { name, contact };
   }
 
+  const initialNote = (d.note ?? "").trim();
+  if (initialNote) {
+    if (!can(actor.role, "note", "write")) return noPermission;
+    if (initialNote.length > MAX_NOTE_LENGTH) return invalid(`A anotação pode ter no máximo ${MAX_NOTE_LENGTH} caracteres.`);
+  }
+
   const adjustments = propertyAdjustments(db, prop.id);
   const amount = d.grossAmountCents ?? suggestedAmount(d.checkIn, d.checkOut, prop.basePriceCents, adjustments);
   const minimum = minimumStayAtCheckIn(d.checkIn, adjustments);
@@ -231,6 +241,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
         .values({ propertyId: prop.id, channelId: d.channelId, customerId: resolvedCustomerId, checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, grossAmountCents: amount, createdAt: now })
         .returning()
         .get();
+      if (initialNote) tx.insert(note).values({ reservationId: created.id, text: initialNote, authorId: actor.id, createdAt: now }).run();
       return { id: created.id };
     },
     { behavior: "immediate" },
@@ -358,6 +369,11 @@ function monthBounds(month: Month): { start: DateString; end: DateString } {
 
 function readMonth(db: Db, actor: Actor, prop: PropertyRow, month: Month) {
   const { start, end } = monthBounds(month);
+  return readPeriod(db, actor, prop, start, end);
+}
+
+/** Tudo de um imóvel em [start, end): dias, reservas, bloqueios e ajustes. Ponto único de leitura do calendário. */
+function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, end: DateString) {
   const withAmount = can(actor.role, "reservation_amounts", "read");
   const withCustomer = can(actor.role, "customer_name", "read");
   const withCancellation = can(actor.role, "cancellation", "read");
@@ -388,8 +404,8 @@ function readMonth(db: Db, actor: Actor, prop: PropertyRow, month: Month) {
     .map((b) => ({ id: b.id, checkIn: b.start, checkOut: b.end, reason: b.reason }));
   const canSeePrices = can(actor.role, "prices", "read");
   const adjustments = canSeePrices ? propertyAdjustments(db, prop.id).filter((a) => a.start < end && a.end > start) : undefined;
-  const days: CalendarDay[] = buildMonth(
-    month,
+  const days: CalendarDay[] = buildDays(
+    listNights(start, end),
     {
       basePrice: prop.basePriceCents,
       adjustments: canSeePrices ? propertyAdjustments(db, prop.id) : [],
@@ -419,9 +435,25 @@ export function timeline(db: Db, actor: Actor, propertyIds: number[], month: Mon
     .filter((i) => requested.has(i.id))
     .sort((a, b) => propertyIds.indexOf(a.id) - propertyIds.indexOf(b.id))
     .map((prop) => {
-      const { property: v, days, reservations, blocks } = readMonth(db, actor, prop, month);
-      return { property: v, days, reservations, blocks };
+      const { property: v, days, reservations, blocks, adjustments } = readMonth(db, actor, prop, month);
+      return { property: v, days, reservations, blocks, adjustments };
     });
   return { ok: true as const, properties };
 }
 
+
+/** Um período qualquer (uma quinzena, por exemplo) de vários imóveis. Só entram os imóveis que o usuário pode ver. */
+export function periodCalendar(db: Db, actor: Actor, propertyIds: number[], start: DateString, end: DateString) {
+  const requested = new Set(propertyIds);
+  const properties = allowedProperties(db, actor)
+    .filter((i) => requested.has(i.id))
+    .map((prop) => readPeriod(db, actor, prop, start, end));
+  return { ok: true as const, properties };
+}
+
+/** Ajustes de preço de um imóvel visível, para quem pode ver preços. */
+export function listAdjustments(db: Db, actor: Actor, propertyId: number): { ok: true; adjustments: Adjustment[] } | Failure {
+  if (!can(actor.role, "prices", "read")) return noPermission;
+  if (!visibleProperty(db, actor, propertyId)) return notFound("Imóvel");
+  return { ok: true, adjustments: propertyAdjustments(db, propertyId).sort((a, b) => a.start.localeCompare(b.start)) };
+}

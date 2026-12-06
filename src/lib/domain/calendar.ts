@@ -27,9 +27,14 @@ export type PropertyData = {
  * sem ele, nenhum valor entra no resultado, só a ocupação.
  */
 export function buildMonth(month: Month, data: PropertyData, withValues: boolean): CalendarDay[] {
+  const dates = Array.from({ length: daysInMonth(month.year, month.month) }, (_, i) => dateInMonth(month, i + 1));
+  return buildDays(dates, data, withValues);
+}
+
+/** Os mesmos dias, para qualquer lista de datas (uma quinzena, por exemplo). */
+export function buildDays(dates: DateString[], data: PropertyData, withValues: boolean): CalendarDay[] {
   const confirmed = data.reservations.filter((r) => !r.cancelled);
-  return Array.from({ length: daysInMonth(month.year, month.month) }, (_, i) => {
-    const date = dateInMonth(month, i + 1);
+  return dates.map((date) => {
     const reservation = confirmed.find((r) => r.checkIn <= date && date < r.checkOut);
     const block = data.blocks.find((b) => b.checkIn <= date && date < b.checkOut);
     const day: CalendarDay = {

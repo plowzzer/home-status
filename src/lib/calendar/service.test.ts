@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db/client";
 import { applyMigrations } from "@/db/migrate";
-import { user } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { note as noteTable, user } from "@/db/schema";
 import type { Role } from "@/lib/access/policies";
 import * as s from "./service";
 
@@ -244,5 +245,52 @@ describe("estado da reserva", () => {
     expect(s.reservationState({ cancelled: false, checkOut: "2026-12-10" }, "2026-12-09")).toBe("confirmed");
     expect(s.reservationState({ cancelled: false, checkOut: "2026-12-10" }, "2026-12-10")).toBe("completed");
     expect(s.reservationState({ cancelled: true, checkOut: "2026-12-10" }, "2026-12-20")).toBe("cancelled");
+  });
+});
+
+describe("calendário por período", () => {
+  it("cobre um período que cruza o mês, com ocupação e preço por noite", () => {
+    ok(s.createReservation(db, owner, reservation(houseId, "2026-12-30", "2027-01-03")));
+    const r = s.periodCalendar(db, owner, [houseId], "2026-12-28", "2027-01-11");
+    const [house] = r.properties;
+    expect(house.days).toHaveLength(14);
+    expect(house.days[0].date).toBe("2026-12-28");
+    expect(house.days[13].date).toBe("2027-01-10");
+    expect(house.days.filter((d) => d.night?.type === "reservation").map((d) => d.date)).toEqual(["2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]);
+    expect(house.days[0].priceCents).toBeGreaterThan(0);
+    expect(house.reservations).toHaveLength(1);
+  });
+
+  it("não traz reservas que terminam no primeiro dia nem as que começam no dia seguinte ao fim", () => {
+    ok(s.createReservation(db, owner, reservation(houseId, "2026-12-20", "2026-12-28")));
+    ok(s.createReservation(db, owner, reservation(houseId, "2027-01-11", "2027-01-13")));
+    expect(s.periodCalendar(db, owner, [houseId], "2026-12-28", "2027-01-11").properties[0].reservations).toEqual([]);
+  });
+
+  it("Equipe só recebe os imóveis liberados e nenhum preço", () => {
+    ok(s.setStaffProperties(db, owner, staff.id, [houseId]));
+    const r = s.periodCalendar(db, staff, [houseId, apartmentId], "2026-12-28", "2027-01-11");
+    expect(r.properties.map((p) => p.property.id)).toEqual([houseId]);
+    expect(r.properties[0].days.every((d) => d.priceCents === undefined)).toBe(true);
+  });
+
+  it("lista os ajustes de preço de um imóvel, só para quem vê preços", () => {
+    ok(s.createAdjustment(db, owner, { propertyId: houseId, firstNight: "2026-12-24", lastNight: "2026-12-26", priceCents: 70000, minimumStay: 3 }));
+    expect(ok(s.listAdjustments(db, manager, houseId)).adjustments).toMatchObject([{ start: "2026-12-24", end: "2026-12-27", priceCents: 70000, minimumStay: 3 }]);
+    ok(s.setStaffProperties(db, owner, staff.id, [houseId]));
+    expect(s.listAdjustments(db, staff, houseId)).toMatchObject({ ok: false, reason: "no_permission" });
+  });
+});
+
+describe("anotação inicial da reserva", () => {
+  it("grava a anotação junto com a reserva, com o autor", () => {
+    const { id } = ok(s.createReservation(db, owner, reservation(houseId, "2026-12-20", "2026-12-22", { note: "  Chega às 18h  " })));
+    const rows = db.select().from(noteTable).where(eq(noteTable.reservationId, id)).all();
+    expect(rows).toMatchObject([{ text: "Chega às 18h", authorId: owner.id }]);
+  });
+
+  it("sem anotação, não cria linha vazia", () => {
+    const { id } = ok(s.createReservation(db, owner, reservation(houseId, "2026-12-20", "2026-12-22", { note: "   " })));
+    expect(db.select().from(noteTable).where(eq(noteTable.reservationId, id)).all()).toEqual([]);
   });
 });

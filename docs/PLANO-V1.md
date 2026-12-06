@@ -90,6 +90,8 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Convenção de nomes (adotada nesta fase):** identificadores no código (funções, ações, variáveis, tipos, arquivos, tabelas e colunas) em inglês; textos da tela, URLs e o GLOSSARY em português. A migração `0004_english_names` renomeou o que já existia das fases 0 a 2; comentários e títulos de teste continuam em português.
 
+**Ajuste de interface (2026-12-06), seguindo o fluxo de telas do desenho:** o **Calendário** é da conta toda (todos os imóveis, com filtro de vários imóveis), em **Quinzena** (uma linha por imóvel, preço da noite abaixo das faixas) ou **Mês** (semanas de segunda a domingo; com um imóvel só mostra o preço de cada noite). Reservas e bloqueios são faixas coloridas por canal; reserva abre o detalhe. Criar e editar abre em **painel lateral** (drawer): Nova reserva, Bloquear datas, imóvel, ajuste de preço, cliente, desistência, anotação, modelo, convite. **Reservas** ganhou lugar próprio (`/reservas`: próximas, passadas e canceladas) e a reserva só é lançada pelo painel "Nova reserva" (botão no Calendário e em Reservas). Ajustes de preço passaram para **Imóveis e preços**. Ainda fora desta fase, como no plano: Esta semana, Revisar iCal, Feedbacks, Itens.
+
 ## Fase 4 — Financeiro
 
 **Entrega:** o livro de entradas e saídas com relatórios por imóvel, mês e canal. Ver [ADR 0003](adr/0003-caixa-com-taxa-da-plataforma-como-saida.md).

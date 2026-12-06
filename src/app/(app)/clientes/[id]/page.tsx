@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Pencil } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Form } from "@/app/access/form";
+import { FormDrawer } from "@/components/form-drawer";
 import { updateCustomerAction } from "@/app/reservation-actions/actions";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
@@ -32,23 +34,36 @@ async function Content({ params }: Pick<PageProps<"/clientes/[id]">, "params">) 
   const { customer, reservations } = profile;
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <div className="flex flex-col gap-1">
-        <Link href="/clientes" className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
-          ← Clientes
-        </Link>
-        <h1 className="text-2xl font-extrabold tracking-tight">{customer.name}</h1>
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <Link href="/clientes" className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
+            ← Clientes
+          </Link>
+          <h1 className="text-2xl font-extrabold tracking-tight">{customer.name}</h1>
+        </div>
+        {can(role, "customer", "write") ? (
+          <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title="Editar cliente" variant="outline">
+            <Form action={updateCustomerAction.bind(null, customer.id)} buttonLabel="Salvar">
+              <CustomerFields customer={customer} />
+            </Form>
+          </FormDrawer>
+        ) : null}
       </div>
 
-      {can(role, "customer", "write") ? (
-        <section className="bg-card flex flex-col gap-4 rounded-lg border p-4" aria-labelledby="dados">
-          <h2 id="dados" className="font-bold">
-            Dados do cliente
-          </h2>
-          <Form action={updateCustomerAction.bind(null, customer.id)} buttonLabel="Salvar">
-            <CustomerFields customer={customer} />
-          </Form>
-        </section>
-      ) : null}
+      <section aria-labelledby="dados" className="bg-card flex flex-col gap-1 rounded-lg border p-4 text-sm">
+        <h2 id="dados" className="font-bold">
+          Dados
+        </h2>
+        <dl className="grid gap-1 sm:grid-cols-[8rem_1fr]">
+          <dt className="text-muted-foreground">Contato</dt>
+          <dd>{customer.contact || "—"}</dd>
+          <dt className="text-muted-foreground">Documento</dt>
+          <dd>{customer.document || "—"}</dd>
+          <dt className="text-muted-foreground">Observação</dt>
+          <dd className="whitespace-pre-wrap">{customer.remarks || "—"}</dd>
+          {customer.doNotAcceptAgain ? <dd className="text-destructive font-semibold sm:col-span-2">Marcado como “não aceitar de novo”.</dd> : null}
+        </dl>
+      </section>
 
       <section aria-labelledby="historico" className="flex flex-col gap-2">
         <h2 id="historico" className="font-bold">

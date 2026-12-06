@@ -1,14 +1,17 @@
 import { Suspense } from "react";
-import { Power, PowerOff } from "lucide-react";
+import { Pencil, Plus, Power, PowerOff, Tag, Trash2 } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import { Form } from "@/app/access/form";
-import { togglePropertyAction, updatePropertyAction, createPropertyAction } from "@/app/calendar-actions/actions";
+import { FormDrawer } from "@/components/form-drawer";
+import { createAdjustmentAction, createPropertyAction, removeAdjustmentAction, togglePropertyAction, updatePropertyAction } from "@/app/calendar-actions/actions";
 import { can, type Role } from "@/lib/access/policies";
-import { listProperties, type VisibleProperty } from "@/lib/calendar/service";
+import { listAdjustments, listProperties, type VisibleProperty } from "@/lib/calendar/service";
 import { requireAccess } from "@/lib/access/session";
 import { formatCurrency } from "@/lib/domain/money";
+import type { Adjustment } from "@/lib/domain/prices";
+import { formatDateBr, addDays } from "@/lib/domain/dates";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -48,30 +51,99 @@ function PropertyFields({ i, withPrice }: { i?: VisibleProperty; withPrice: bool
   );
 }
 
+function Adjustments({ propertyId, canEdit, adjustments }: { propertyId: number; canEdit: boolean; adjustments: Adjustment[] }) {
+  return (
+    <section aria-label="Ajustes de preço" className="flex flex-col gap-2 border-t pt-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="flex-1 text-sm font-bold">Ajustes de preço</h2>
+        {canEdit ? (
+          <FormDrawer trigger={<><Tag aria-hidden /> Novo ajuste</>} title="Novo ajuste de preço" description="Muda o preço da noite (e, se quiser, a estadia mínima) num período. Aparece sublinhado no calendário." variant="outline" size="sm">
+            <Form action={createAdjustmentAction} buttonLabel="Adicionar ajuste">
+              <input type="hidden" name="property" value={propertyId} />
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="De (primeira noite)">
+                  <TextInput name="first" type="date" required />
+                </Field>
+                <Field label="Até (última noite)">
+                  <TextInput name="last" type="date" required />
+                </Field>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Preço da noite (R$)">
+                  <TextInput name="price" inputMode="decimal" placeholder="450,00" required />
+                </Field>
+                <Field label="Estadia mínima (noites)" hint="Opcional.">
+                  <TextInput name="minimum" type="number" min={1} />
+                </Field>
+              </div>
+            </Form>
+          </FormDrawer>
+        ) : null}
+      </div>
+      {adjustments.length === 0 ? (
+        <p className="text-muted-foreground text-sm">Nenhum ajuste: vale o preço-base em todas as noites.</p>
+      ) : (
+        <ul className="flex flex-col gap-1.5">
+          {adjustments.map((a) => {
+            const last = addDays(a.end, -1);
+            return (
+              <li key={a.id} className="flex flex-wrap items-center gap-3 text-sm">
+                <span className="min-w-0 flex-1">
+                  <b>{last === a.start ? formatDateBr(a.start) : `${formatDateBr(a.start)} a ${formatDateBr(last)}`}</b>
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {formatCurrency(a.priceCents)} a noite{a.minimumStay ? ` · mínimo ${a.minimumStay} noites` : ""}
+                  </span>
+                </span>
+                {canEdit ? (
+                  <form action={removeAdjustmentAction.bind(null, a.id)}>
+                    <Button type="submit" variant="ghost" size="sm">
+                      <Trash2 aria-hidden /> Remover
+                    </Button>
+                  </form>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 async function Content() {
   const u = await requireAccess("property");
   const role = u.role as Role;
   const canEdit = can(role, "property", "write");
   const withPrice = can(role, "prices", "read");
-  const properties = listProperties(getDb(), u, { includeInactive: canEdit });
+  const db = getDb();
+  const properties = listProperties(db, u, { includeInactive: canEdit });
+  const adjustmentsByProperty = new Map<number, Adjustment[]>();
+  if (withPrice) {
+    for (const i of properties) {
+      const r = listAdjustments(db, u, i.id);
+      if (r.ok) adjustmentsByProperty.set(i.id, r.adjustments);
+    }
+  }
   return (
     <div className="flex max-w-3xl flex-col gap-8">
-      <h1 className="text-2xl font-extrabold tracking-tight">Imóveis</h1>
-
-      {canEdit ? (
-        <section className="bg-card flex flex-col gap-4 rounded-lg border p-5" aria-labelledby="new">
-          <h2 id="new" className="font-bold">
-            Cadastrar imóvel
-          </h2>
-          <Form action={createPropertyAction} buttonLabel="Cadastrar">
-            <PropertyFields withPrice />
-          </Form>
-        </section>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h1 className="text-3xl font-extrabold tracking-tight">Imóveis e preços</h1>
+          <p className="text-muted-foreground">Cadastro, preço-base e ajustes por data de cada imóvel.</p>
+        </div>
+        {canEdit ? (
+          <FormDrawer trigger={<><Plus aria-hidden /> Novo imóvel</>} title="Novo imóvel" description="Horários padrão e preço-base da noite.">
+            <Form action={createPropertyAction} buttonLabel="Cadastrar">
+              <PropertyFields withPrice />
+            </Form>
+          </FormDrawer>
+        ) : null}
+      </div>
 
       {properties.length === 0 ? (
         <p className="text-muted-foreground">
-          {canEdit ? "Nenhum imóvel ainda. Cadastre o primeiro acima." : "Nenhum imóvel liberado para você ainda. Peça ao Dono."}
+          {canEdit ? "Nenhum imóvel ainda. Use “Novo imóvel” para cadastrar o primeiro." : "Nenhum imóvel liberado para você ainda. Peça ao Dono."}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -89,24 +161,22 @@ async function Content() {
                   </p>
                 </div>
                 {canEdit ? (
-                  <form action={togglePropertyAction.bind(null, i.id, !i.active)}>
-                    <Button type="submit" variant="outline" size="sm">
-                      {i.active ? <PowerOff aria-hidden /> : <Power aria-hidden />}
-                      {i.active ? "Desativar" : "Reativar"}
-                    </Button>
-                  </form>
+                  <>
+                    <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar ${i.name}`} variant="outline" size="sm">
+                      <Form action={updatePropertyAction.bind(null, i.id)} buttonLabel="Salvar alterações">
+                        <PropertyFields i={i} withPrice={withPrice} />
+                      </Form>
+                    </FormDrawer>
+                    <form action={togglePropertyAction.bind(null, i.id, !i.active)}>
+                      <Button type="submit" variant="outline" size="sm">
+                        {i.active ? <PowerOff aria-hidden /> : <Power aria-hidden />}
+                        {i.active ? "Desativar" : "Reativar"}
+                      </Button>
+                    </form>
+                  </>
                 ) : null}
               </div>
-              {canEdit ? (
-                <details className="group">
-                  <summary className="text-primary cursor-pointer text-sm font-semibold">Editar</summary>
-                  <div className="pt-4">
-                    <Form action={updatePropertyAction.bind(null, i.id)} buttonLabel="Salvar alterações" variant="outline">
-                      <PropertyFields i={i} withPrice={withPrice} />
-                    </Form>
-                  </div>
-                </details>
-              ) : null}
+              {withPrice ? <Adjustments propertyId={i.id} canEdit={can(role, "prices", "write")} adjustments={adjustmentsByProperty.get(i.id) ?? []} /> : null}
             </li>
           ))}
         </ul>

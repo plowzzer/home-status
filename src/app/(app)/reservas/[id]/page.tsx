@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Ban, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Form } from "@/app/access/form";
+import { FormDrawer } from "@/components/form-drawer";
 import { CopyButton } from "@/app/access/copy-button";
 import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction } from "@/app/reservation-actions/actions";
 import { CustomerPicker } from "@/components/customer-picker";
@@ -46,7 +47,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <div className="flex flex-col gap-1">
-        <Link href={`/calendario?property=${r.property.id}&month=${r.checkIn.slice(0, 7)}`} className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
+        <Link href={`/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}`} className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
           ← Calendário
         </Link>
         <h1 className="text-2xl font-extrabold tracking-tight">
@@ -90,9 +91,13 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
           </dl>
         ) : null}
         {canLink ? (
-          <Form key={`c${r.customer?.id ?? 0}`} action={linkCustomerAction.bind(null, r.id)} buttonLabel="Salvar cliente da reserva" variant="outline">
-            <CustomerPicker options={options} initial={r.customer?.id ?? null} allowNew={false} />
-          </Form>
+          <div>
+            <FormDrawer trigger={<><UserPen aria-hidden /> {r.customer ? "Trocar cliente" : "Escolher cliente"}</>} title="Cliente da reserva" description="Busque entre os clientes cadastrados." variant="outline" size="sm">
+              <Form action={linkCustomerAction.bind(null, r.id)} buttonLabel="Salvar cliente da reserva">
+                <CustomerPicker options={options} initial={r.customer?.id ?? null} allowNew={false} />
+              </Form>
+            </FormDrawer>
+          </div>
         ) : null}
       </section>
 
@@ -110,13 +115,9 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
       ) : null}
 
       {!r.cancelled && can(role, "cancellation", "write") ? (
-        <section aria-labelledby="registrar-desistencia" className="bg-card flex flex-col gap-4 rounded-lg border p-4">
-          <h2 id="registrar-desistencia" className="font-bold">
-            Registrar desistência
-          </h2>
-          <p className="text-muted-foreground text-sm">A reserva fica marcada como cancelada e as datas voltam a ficar livres.</p>
-          <Form action={registerCancellationAction.bind(null, r.id)} buttonLabel="Registrar desistência" variant="outline">
-            <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <FormDrawer trigger={<><Ban aria-hidden /> Registrar desistência</>} title="Registrar desistência" description="A reserva fica marcada como cancelada e as datas voltam a ficar livres." variant="outline">
+            <Form action={registerCancellationAction.bind(null, r.id)} buttonLabel="Registrar desistência">
               <Field label="Quem desistiu">
                 <SelectInput name="cancelledBy" defaultValue="guest">
                   {CANCELLERS.map((c) => (
@@ -134,9 +135,9 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
                   <TextInput name="retained" inputMode="decimal" placeholder="0,00" />
                 </Field>
               ) : null}
-            </div>
-          </Form>
-        </section>
+            </Form>
+          </FormDrawer>
+        </div>
       ) : null}
 
       {r.notes ? (
@@ -168,17 +169,21 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
             </ul>
           )}
           {can(role, "note", "write") ? (
-            <Form key={String(r.notes.length)} action={addNoteAction.bind(null, r.id)} buttonLabel="Salvar anotação" variant="outline">
-              <Field label="Nova anotação">
-                <textarea
-                  name="text"
-                  rows={3}
-                  maxLength={2000}
-                  required
-                  className="border-input bg-card focus-visible:ring-ring/40 w-full rounded-md border px-3.5 py-2.5 text-sm font-normal outline-none focus-visible:ring-4"
-                />
-              </Field>
-            </Form>
+            <div>
+              <FormDrawer trigger={<><MessageSquarePlus aria-hidden /> Nova anotação</>} title="Nova anotação" variant="outline" size="sm">
+                <Form action={addNoteAction.bind(null, r.id)} buttonLabel="Salvar anotação">
+                  <Field label="Anotação">
+                    <textarea
+                      name="text"
+                      rows={5}
+                      maxLength={2000}
+                      required
+                      className="border-input bg-card focus-visible:ring-ring/40 w-full rounded-md border px-3.5 py-2.5 text-sm font-normal outline-none focus-visible:ring-4"
+                    />
+                  </Field>
+                </Form>
+              </FormDrawer>
+            </div>
           ) : null}
         </section>
       ) : null}

@@ -1,8 +1,8 @@
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { note, channel, customer, property, reservation, user } from "@/db/schema";
 import { can } from "@/lib/access/policies";
-import { visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
+import { listProperties, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
 import type { DateString } from "@/lib/domain/dates";
 import type { Canceller } from "@/lib/domain/cancellation";
 import { fillTemplate, reservationValues } from "@/lib/domain/messages";
@@ -111,4 +111,65 @@ export function removeNote(db: Db, actor: Actor, id: number): { ok: true } | Fai
   if (!a || !r || !visibleProperty(db, actor, r.propertyId)) return notFound("Anotação");
   db.delete(note).where(eq(note.id, id)).run();
   return { ok: true };
+}
+
+// ---------- lista de reservas ----------
+
+export const RESERVATION_SCOPES = ["upcoming", "past", "cancelled"] as const;
+export type ReservationScope = (typeof RESERVATION_SCOPES)[number];
+
+export type ReservationListItem = {
+  id: number;
+  property: { id: number; name: string };
+  channel: string;
+  checkIn: DateString;
+  checkOut: DateString;
+  guests: number;
+  /** Só vem para quem pode ver o nome do cliente. */
+  customer?: { id: number; name: string };
+  grossAmountCents?: number;
+  cancellation?: { cancelledBy: Canceller | null; date: DateString | null; retainedAmountCents?: number };
+};
+
+/**
+ * Reservas dos imóveis que o usuário pode ver.
+ * "upcoming": confirmadas que ainda não terminaram, da mais próxima para a mais distante.
+ * "past": confirmadas que já terminaram, da mais recente para a mais antiga.
+ * "cancelled": as desistências, da mais recente para a mais antiga.
+ */
+export function listReservations(
+  db: Db,
+  actor: Actor,
+  options: { scope: ReservationScope; today: DateString; propertyId?: number },
+): { ok: true; reservations: ReservationListItem[] } | Failure {
+  if (!can(actor.role, "reservation", "read")) return noPermission;
+  const allowed = new Set(listProperties(db, actor, { includeInactive: true }).map((i) => i.id));
+  const withAmount = can(actor.role, "reservation_amounts", "read");
+  const withCustomer = can(actor.role, "customer_name", "read");
+  const withCancellation = can(actor.role, "cancellation", "read");
+  const rows = db
+    .select({ r: reservation, prop: property.name, channel: channel.name, customerId: customer.id, customerName: customer.name })
+    .from(reservation)
+    .innerJoin(property, eq(property.id, reservation.propertyId))
+    .innerJoin(channel, eq(channel.id, reservation.channelId))
+    .leftJoin(customer, eq(customer.id, reservation.customerId))
+    .orderBy(options.scope === "upcoming" ? asc(reservation.checkIn) : desc(reservation.checkIn), asc(reservation.id))
+    .all()
+    .filter(({ r }) => allowed.has(r.propertyId) && (options.propertyId === undefined || r.propertyId === options.propertyId))
+    .filter(({ r }) => {
+      if (options.scope === "cancelled") return r.state === "cancelled";
+      if (r.state === "cancelled") return false;
+      return options.scope === "upcoming" ? r.checkOut > options.today : r.checkOut <= options.today;
+    });
+  const reservations = rows.map(({ r, prop, channel: channelName, customerId, customerName }): ReservationListItem => {
+    const item: ReservationListItem = { id: r.id, property: { id: r.propertyId, name: prop }, channel: channelName, checkIn: r.checkIn, checkOut: r.checkOut, guests: r.guests };
+    if (withAmount) item.grossAmountCents = r.grossAmountCents;
+    if (withCustomer && customerId !== null && customerName !== null) item.customer = { id: customerId, name: customerName };
+    if (withCancellation && r.state === "cancelled") {
+      item.cancellation = { cancelledBy: r.cancelledBy, date: r.cancellationDate };
+      if (withAmount) item.cancellation.retainedAmountCents = r.retainedAmountCents;
+    }
+    return item;
+  });
+  return { ok: true, reservations };
 }

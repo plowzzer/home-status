@@ -195,3 +195,44 @@ describe("Modelos de mensagem", () => {
     expect(messages.removeTemplate(c.db, c.owner, id)).toMatchObject({ ok: false, reason: "not_found" });
   });
 });
+
+describe("lista de reservas", () => {
+  const TODAY = "2026-12-10";
+  const list = (actor: Parameters<typeof s.listReservations>[1], scope: s.ReservationScope, propertyId?: number) =>
+    ok(s.listReservations(c.db, actor, { scope, today: TODAY, propertyId })).reservations;
+
+  it("separa próximas, passadas e canceladas", () => {
+    const past = ok(cal.createReservation(c.db, c.owner, baseReservation(c.houseId, "2026-12-01", "2026-12-05"))).id;
+    const cancelled = ok(cal.createReservation(c.db, c.owner, baseReservation(c.houseId, "2027-01-10", "2027-01-12"))).id;
+    ok(cal.registerCancellation(c.db, c.owner, cancelled, { cancelledBy: "host", date: "2026-12-02", retainedAmountCents: 1000 }));
+    expect(list(c.owner, "upcoming").map((r) => r.id)).toEqual([reservationId]);
+    expect(list(c.owner, "past").map((r) => r.id)).toEqual([past]);
+    const [gone] = list(c.owner, "cancelled");
+    expect(gone).toMatchObject({ id: cancelled, cancellation: { cancelledBy: "host", date: "2026-12-02", retainedAmountCents: 1000 } });
+  });
+
+  it("uma reserva que termina hoje já é passada", () => {
+    const ending = ok(cal.createReservation(c.db, c.owner, baseReservation(c.houseId, "2026-12-08", "2026-12-10"))).id;
+    expect(list(c.owner, "past").map((r) => r.id)).toEqual([ending]);
+  });
+
+  it("filtra por imóvel e ordena as próximas pela entrada", () => {
+    const apartment = ok(cal.createReservation(c.db, c.owner, baseReservation(c.apartmentId, "2026-12-15", "2026-12-17"))).id;
+    expect(list(c.owner, "upcoming").map((r) => r.id)).toEqual([apartment, reservationId]);
+    expect(list(c.owner, "upcoming", c.apartmentId).map((r) => r.id)).toEqual([apartment]);
+  });
+
+  it("Equipe só vê os imóveis liberados e nenhum valor", () => {
+    ok(cal.createReservation(c.db, c.owner, baseReservation(c.apartmentId, "2026-12-15", "2026-12-17")));
+    ok(cal.setStaffProperties(c.db, c.owner, c.staff.id, [c.houseId]));
+    const staffList = list(c.staff, "upcoming");
+    expect(staffList.map((r) => r.id)).toEqual([reservationId]);
+    expect(staffList[0].customer?.name).toBe("Maria Souza");
+    expect(JSON.stringify(staffList)).not.toMatch(/210000|grossAmountCents|retained/);
+  });
+
+  it("quem não pode ler reservas recebe 'sem permissão'", () => {
+    const nobody = { id: 999, role: "visitor" as never };
+    expect(s.listReservations(c.db, nobody, { scope: "upcoming", today: TODAY })).toMatchObject({ ok: false, reason: "no_permission" });
+  });
+});

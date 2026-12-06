@@ -1,9 +1,10 @@
 import { Suspense } from "react";
-import { Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Form } from "@/app/access/form";
 import { createTemplateAction, removeTemplateAction, updateTemplateAction } from "@/app/reservation-actions/actions";
 import { Button } from "@/components/ui/button";
+import { FormDrawer } from "@/components/form-drawer";
 import { Field, TextInput } from "@/components/ui/field";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
@@ -77,36 +78,36 @@ async function Content() {
             </h2>
             {own.length === 0 ? <p className="text-muted-foreground text-sm">Nenhum modelo para este imóvel.</p> : null}
             {own.map((m) => (
-              <div key={m.id} className="bg-card flex flex-col gap-3 rounded-lg border p-4">
-                {canEdit ? (
-                  <>
-                    <Form action={updateTemplateAction.bind(null, m.id)} buttonLabel="Salvar modelo" variant="outline">
-                      <TemplateFields template={m} />
-                    </Form>
-                    <form action={removeTemplateAction.bind(null, m.id)}>
-                      <Button type="submit" variant="ghost" size="sm">
-                        <Trash2 aria-hidden /> Remover modelo
-                      </Button>
-                    </form>
-                  </>
-                ) : (
-                  <>
-                    <p className="font-semibold">{m.title}</p>
-                    <p className="text-muted-foreground text-sm whitespace-pre-wrap">{m.text}</p>
-                  </>
-                )}
+              <div key={m.id} className="bg-card flex flex-col gap-2 rounded-lg border p-4 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="min-w-0 flex-1 font-semibold">{m.title}</p>
+                  {canEdit ? (
+                    <>
+                      <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar modelo: ${m.title}`} variant="outline" size="sm">
+                        <Form action={updateTemplateAction.bind(null, m.id)} buttonLabel="Salvar modelo">
+                          <TemplateFields template={m} />
+                        </Form>
+                      </FormDrawer>
+                      <form action={removeTemplateAction.bind(null, m.id)}>
+                        <Button type="submit" variant="outline" size="sm">
+                          <Trash2 aria-hidden /> Remover
+                        </Button>
+                      </form>
+                    </>
+                  ) : null}
+                </div>
+                <p className="text-muted-foreground whitespace-pre-wrap">{m.text}</p>
               </div>
             ))}
             {canEdit ? (
-              <details className="bg-card rounded-lg border p-4">
-                <summary className="cursor-pointer text-sm font-semibold">Novo modelo para {p.name}</summary>
-                <div className="mt-4">
-                  <Form key={`${p.id}-${own.length}`} action={createTemplateAction} buttonLabel="Criar modelo">
+              <div>
+                <FormDrawer trigger={<><Plus aria-hidden /> Novo modelo para {p.name}</>} title={`Novo modelo: ${p.name}`} description="Use os campos entre chaves para preencher com os dados da reserva." variant="outline" size="sm">
+                  <Form action={createTemplateAction} buttonLabel="Criar modelo">
                     <input type="hidden" name="property" value={p.id} />
                     <TemplateFields />
                   </Form>
-                </div>
-              </details>
+                </FormDrawer>
+              </div>
             ) : null}
           </section>
         );

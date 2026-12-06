@@ -24,7 +24,7 @@ async function actor(): Promise<Actor> {
 function response(r: { ok: true; warning?: string } | Failure, warning: string): FormState {
   if (!r.ok) return { error: r.message };
   revalidatePath("/", "layout");
-  return { warning: r.warning ? `${warning} ${r.warning}` : warning };
+  return r.warning ? { warning: `${warning} ${r.warning}` } : { warning, done: true };
 }
 
 // ---- Clientes ----

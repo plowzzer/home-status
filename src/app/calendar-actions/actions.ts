@@ -21,7 +21,7 @@ async function actor(): Promise<service.Actor> {
 function response(r: { ok: true } | service.Failure, warning: string): FormState {
   if (!r.ok) return { error: r.message };
   revalidatePath("/", "layout");
-  return { warning };
+  return { warning, done: true };
 }
 
 // ---- Imóveis ----
@@ -74,10 +74,11 @@ export async function createReservationAction(_: FormState, d: FormData): Promis
     grossAmountCents: amount,
     customerId,
     newCustomer: customerId === null && newName ? { name: newName, contact: text(d, "new_contact") } : undefined,
+    note: text(d, "note"),
   });
   if (!r.ok) return { error: r.message };
   revalidatePath("/", "layout");
-  return { warning: r.warning ? `Reserva lançada. ${r.warning}` : "Reserva lançada." };
+  return r.warning ? { warning: `Reserva lançada. ${r.warning}` } : { warning: "Reserva lançada.", done: true };
 }
 
 export async function createBlockAction(_: FormState, d: FormData): Promise<FormState> {
