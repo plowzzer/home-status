@@ -65,11 +65,11 @@ export function endDate(versions: RuleVersion[]): DateString | null {
   return ends.length === 0 ? null : ends.reduce((a, b) => (a < b ? a : b));
 }
 
-/** A versão (não de remoção) mais recente com vigência até `asOf`; no mesmo dia, a de maior id. */
-export function latestVersion(versions: RuleVersion[], asOf: DateString): RuleVersion | null {
+/** A versão (não de remoção) mais recente com vigência até `asOf` (sem `asOf`, a mais recente de todas); no mesmo dia, a de maior id. */
+export function latestVersion(versions: RuleVersion[], asOf?: DateString): RuleVersion | null {
   let latest: RuleVersion | null = null;
   for (const v of versions) {
-    if (v.ended || v.effectiveFrom > asOf) continue;
+    if (v.ended || (asOf !== undefined && v.effectiveFrom > asOf)) continue;
     if (!latest || v.effectiveFrom > latest.effectiveFrom || (v.effectiveFrom === latest.effectiveFrom && v.id > latest.id)) latest = v;
   }
   return latest;

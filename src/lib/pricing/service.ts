@@ -114,7 +114,8 @@ export function endPriceRule(db: Db, actor: Actor, ruleId: number, effectiveFrom
   const end = endDate(rule.versions);
   if (end !== null) return invalid(`Essa regra já deixa de valer em ${formatDateBr(end)}.`);
   // A versão que termina leva os dias e o valor da que valia, só para não deixar campos vazios.
-  const last = latestVersion(rule.versions, "9999-12-31")!;
+  // Sem remoção já marcada (checado acima), a regra tem ao menos uma versão que não é de remoção.
+  const last = latestVersion(rule.versions)!;
   const r = addVersion(db, ruleId, rule.propertyId, { effectiveFrom, ended: true, weekdays: last.weekdays, kind: last.kind, value: last.value }, now);
   return r.ok ? { ok: true } : r;
 }
