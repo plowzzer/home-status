@@ -63,3 +63,92 @@ export const tentativaLogin = sqliteTable(
   },
   (t) => [index("tentativa_login_chave").on(t.chave, t.em)],
 );
+
+// ---- Imóveis, calendário e Reservas (Fase 2) ----
+// Datas de estadia são texto AAAA-MM-DD (sem hora nem fuso); dinheiro é inteiro em centavos.
+
+export const imovel = sqliteTable("imovel", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  nome: text("nome").notNull(),
+  checkinPadrao: text("checkin_padrao").notNull().default("15:00"),
+  checkoutPadrao: text("checkout_padrao").notNull().default("11:00"),
+  precoBaseCentavos: integer("preco_base_centavos").notNull(),
+  ativo: integer("ativo", { mode: "boolean" }).notNull().default(true),
+  criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+});
+
+export const canal = sqliteTable(
+  "canal",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    nome: text("nome").notNull(),
+  },
+  (t) => [uniqueIndex("canal_nome_unico").on(t.nome)],
+);
+
+export const reserva = sqliteTable(
+  "reserva",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    imovelId: integer("imovel_id")
+      .notNull()
+      .references(() => imovel.id),
+    canalId: integer("canal_id")
+      .notNull()
+      .references(() => canal.id),
+    entrada: text("entrada").notNull(),
+    saida: text("saida").notNull(),
+    hospedes: integer("hospedes").notNull(),
+    valorBrutoCentavos: integer("valor_bruto_centavos").notNull(),
+    // "Concluída" não é gravada: deriva da data de saída.
+    estado: text("estado", { enum: ["confirmada", "cancelada"] }).notNull().default("confirmada"),
+    criadaEm: integer("criada_em", { mode: "timestamp" }).notNull(),
+    canceladaEm: integer("cancelada_em", { mode: "timestamp" }),
+  },
+  (t) => [index("reserva_imovel_entrada").on(t.imovelId, t.entrada)],
+);
+
+export const bloqueio = sqliteTable(
+  "bloqueio",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    imovelId: integer("imovel_id")
+      .notNull()
+      .references(() => imovel.id),
+    inicio: text("inicio").notNull(),
+    fim: text("fim").notNull(), // exclusivo, como a saída de uma Reserva
+    motivo: text("motivo").notNull().default(""),
+    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("bloqueio_imovel_inicio").on(t.imovelId, t.inicio)],
+);
+
+export const ajustePreco = sqliteTable(
+  "ajuste_preco",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    imovelId: integer("imovel_id")
+      .notNull()
+      .references(() => imovel.id),
+    inicio: text("inicio").notNull(),
+    fim: text("fim").notNull(), // exclusivo
+    precoCentavos: integer("preco_centavos").notNull(),
+    estadiaMinima: integer("estadia_minima"),
+    criadoEm: integer("criado_em", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("ajuste_imovel_inicio").on(t.imovelId, t.inicio)],
+);
+
+// Quais Imóveis cada Usuário com Papel Equipe pode ver.
+export const usuarioImovel = sqliteTable(
+  "usuario_imovel",
+  {
+    usuarioId: integer("usuario_id")
+      .notNull()
+      .references(() => usuario.id, { onDelete: "cascade" }),
+    imovelId: integer("imovel_id")
+      .notNull()
+      .references(() => imovel.id, { onDelete: "cascade" }),
+  },
+  (t) => [uniqueIndex("usuario_imovel_unico").on(t.usuarioId, t.imovelId)],
+);

@@ -1,6 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { LayoutDashboard, LogOut, Users, Wallet, Building2 } from "lucide-react";
+import { CalendarDays, Home, LayoutDashboard, LogOut, Users, Wallet, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { acaoSair } from "@/app/acesso/actions";
 import { pode, type Papel, type Recurso } from "@/lib/acesso/politicas";
@@ -10,6 +10,8 @@ const ROTULO_PAPEL: Record<Papel, string> = { dono: "Dono", gestor: "Gestor", eq
 
 const MENU: { href: string; rotulo: string; recurso: Recurso; icone: typeof Users }[] = [
   { href: "/", rotulo: "Painel", recurso: "painel", icone: LayoutDashboard },
+  { href: "/calendario", rotulo: "Calendário", recurso: "calendario", icone: CalendarDays },
+  { href: "/imoveis", rotulo: "Imóveis", recurso: "imovel", icone: Home },
   { href: "/financeiro", rotulo: "Financeiro", recurso: "financeiro", icone: Wallet },
   { href: "/usuarios", rotulo: "Usuários", recurso: "usuarios", icone: Users },
 ];
@@ -31,7 +33,7 @@ async function Casca({ children }: { children: ReactNode }) {
     <div className="flex flex-1 flex-col md:flex-row">
       <aside className="bg-card flex shrink-0 flex-col gap-4 border-b p-4 md:w-60 md:border-r md:border-b-0">
         <div className="flex items-center gap-2.5 font-extrabold tracking-tight">
-          <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-xl">
+          <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-md">
             <Building2 className="size-5" aria-hidden />
           </span>
           Gestão de Imóveis
@@ -41,7 +43,7 @@ async function Casca({ children }: { children: ReactNode }) {
             <Link
               key={href}
               href={href}
-              className="hover:bg-secondary hover:text-secondary-foreground flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold"
+              className="hover:bg-secondary hover:text-secondary-foreground flex items-center gap-2.5 rounded-md px-3 py-2 text-sm font-semibold"
             >
               <Icone className="size-4" aria-hidden /> {rotulo}
             </Link>
@@ -59,7 +61,7 @@ async function Casca({ children }: { children: ReactNode }) {
           </form>
         </div>
       </aside>
-      <main className="flex-1 p-6 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-6 md:p-8">{children}</main>
     </div>
   );
 }

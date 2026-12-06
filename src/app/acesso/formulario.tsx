@@ -32,12 +32,12 @@ export function Formulario({
         </p>
       ) : null}
       {estado?.link ? (
-        <div className="bg-muted flex items-center gap-2 rounded-xl p-3 text-xs">
+        <div className="bg-muted flex items-center gap-2 rounded-md p-3 text-xs">
           <code className="min-w-0 flex-1 break-all">{estado.link}</code>
           <BotaoCopiar texto={estado.link} />
         </div>
       ) : null}
-      <Button type="submit" size="lg" variant={variante} disabled={pendente} className="h-11 rounded-xl">
+      <Button type="submit" size="lg" variant={variante} disabled={pendente} className="h-11 rounded-md">
         {pendente ? "Aguarde…" : rotuloBotao}
       </Button>
     </form>

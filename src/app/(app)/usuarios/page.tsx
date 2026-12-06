@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Campo, Entrada, Seletor } from "@/components/ui/campo";
 import { Formulario } from "@/app/acesso/formulario";
 import { acaoAlternarAtivo, acaoConvidar, acaoGerarLinkRecuperacao } from "@/app/acesso/actions";
+import { acaoLiberarImoveis } from "@/app/calendario-acoes/actions";
+import { imoveisDaEquipe, listarImoveis } from "@/lib/calendario/servico";
 import { listarConvitesPendentes, listarUsuarios } from "@/lib/acesso/servico";
 import { exigirPode } from "@/lib/acesso/sessao";
 
@@ -23,11 +25,12 @@ async function Conteudo() {
   const db = getDb();
   const usuarios = listarUsuarios(db);
   const convites = listarConvitesPendentes(db);
+  const imoveis = listarImoveis(db, eu);
   return (
     <div className="flex max-w-3xl flex-col gap-8">
       <h1 className="text-2xl font-extrabold tracking-tight">Usuários</h1>
 
-      <section className="bg-card flex flex-col gap-4 rounded-3xl border p-5" aria-labelledby="convidar">
+      <section className="bg-card flex flex-col gap-4 rounded-lg border p-5" aria-labelledby="convidar">
         <h2 id="convidar" className="font-bold">
           Convidar alguém
         </h2>
@@ -61,7 +64,7 @@ async function Conteudo() {
         </h2>
         <ul className="flex flex-col gap-3">
           {usuarios.map((u) => (
-            <li key={u.id} className="bg-card flex flex-col gap-3 rounded-2xl border p-4">
+            <li key={u.id} className="bg-card flex flex-col gap-3 rounded-lg border p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
@@ -81,6 +84,23 @@ async function Conteudo() {
                   </form>
                 ) : null}
               </div>
+              {u.papel === "equipe" ? (
+                <Formulario action={acaoLiberarImoveis.bind(null, u.id)} rotuloBotao="Salvar imóveis liberados" variante="outline">
+                  <fieldset className="flex flex-col gap-2">
+                    <legend className="text-sm font-semibold">Imóveis liberados</legend>
+                    {imoveis.length === 0 ? (
+                      <p className="text-muted-foreground text-sm">Cadastre um imóvel primeiro.</p>
+                    ) : (
+                      imoveis.map((i) => (
+                        <label key={i.id} className="flex items-center gap-2 text-sm">
+                          <input type="checkbox" name="imovel" value={i.id} defaultChecked={imoveisDaEquipe(db, u.id).includes(i.id)} className="size-4" />
+                          {i.nome}
+                        </label>
+                      ))
+                    )}
+                  </fieldset>
+                </Formulario>
+              ) : null}
               {u.ativo ? (
                 <Formulario action={acaoGerarLinkRecuperacao.bind(null, u.id)} rotuloBotao="Gerar link de nova senha" variante="outline">
                   <span className="text-muted-foreground flex items-center gap-1.5 text-xs">

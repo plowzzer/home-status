@@ -15,7 +15,7 @@ export function Entrada({ className, ...props }: ComponentProps<"input">) {
   return (
     <input
       className={cn(
-        "border-input bg-card focus-visible:ring-ring/40 h-11 w-full rounded-xl border px-3.5 text-sm font-normal outline-none focus-visible:ring-4",
+        "border-input bg-card focus-visible:ring-ring/40 h-11 w-full rounded-md border px-3.5 text-sm font-normal outline-none focus-visible:ring-4",
         className,
       )}
       {...props}
@@ -27,7 +27,7 @@ export function Seletor({ className, ...props }: ComponentProps<"select">) {
   return (
     <select
       className={cn(
-        "border-input bg-card focus-visible:ring-ring/40 h-11 w-full rounded-xl border px-3 text-sm font-normal outline-none focus-visible:ring-4",
+        "border-input bg-card focus-visible:ring-ring/40 h-11 w-full rounded-md border px-3 text-sm font-normal outline-none focus-visible:ring-4",
         className,
       )}
       {...props}

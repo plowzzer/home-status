@@ -54,7 +54,7 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Pronto quando:** uma conta Equipe de teste não consegue ver valores nem por URL direta nem pela API.
 
-**Conferido na Fase 1:** login, primeiro acesso, convite por link, recuperação de senha e gestão de usuários funcionando; conta Equipe recebe 403 em `/api/financeiro` e "não encontrado" em `/financeiro` e `/usuarios`. Pendente para a Fase 2: a lista de **Imóveis** liberados por Equipe (só faz sentido quando o imóvel existir). Decisões: senha com scrypt (sem dependência), sessão guardada no banco com o hash do token, bloqueio de 15 min após 5 falhas por e-mail, convite vale 7 dias e recuperação 1 hora, e só existe um Dono (os convites criam Gestor ou Equipe).
+**Conferido na Fase 1:** login, primeiro acesso, convite por link, recuperação de senha e gestão de usuários funcionando; conta Equipe recebe 403 em `/api/financeiro` e "não encontrado" em `/financeiro` e `/usuarios`. A lista de **Imóveis** liberados por Equipe entrou na Fase 2. Decisões: senha com scrypt (sem dependência), sessão guardada no banco com o hash do token, bloqueio de 15 min após 5 falhas por e-mail, convite vale 7 dias e recuperação 1 hora, e só existe um Dono (os convites criam Gestor ou Equipe).
 
 ## Fase 2 — Imóveis, calendário e Reservas (núcleo)
 
@@ -71,6 +71,8 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 **Testes primeiro:** sobreposição, saída e entrada no mesmo dia, reserva que cruza mês, bloqueio sobre reserva existente, cancelada liberando datas.
 
 **Pronto quando:** você lança suas reservas atuais de um imóvel e o calendário bate com o do app da Airbnb.
+
+**Conferido na Fase 2 (2026-12-06):** cadastro de imóveis, calendário mensal por imóvel e visão de todos lado a lado, reservas, bloqueios e ajustes de preço funcionando pela tela. Virada no mesmo dia aceita, sobreposição recusada com a data do conflito, aviso (sem bloquear) de estadia mínima. Equipe só vê os imóveis liberados pelo Dono e nenhum valor (nem no HTML). Decisões: bloqueios podem se sobrepor entre si; reserva sobre bloqueio é recusada; ajustes sobrepostos valem pelo mais recente; em bloqueio e ajuste a tela pede "primeira e última noite" e o banco guarda `[início, fim)`; canais iniciais Airbnb, Booking e Direto (a tela de canais vem com as finanças). Ainda sem editar uma reserva: por ora cancela-se e lança-se de novo.
 
 ## Fase 3 — Clientes, Desistência, Anotações e Modelos
 
