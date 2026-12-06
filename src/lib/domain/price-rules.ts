@@ -1,5 +1,5 @@
 import type { DateString } from "./dates";
-import { formatCurrency } from "./money";
+import { formatCurrency, parseCurrency } from "./money";
 
 // Regra de preço: o valor da noite para certos dias da semana, em preço fixo ou porcentagem sobre o Preço-base.
 // Muda por versão ("a partir de" uma data). Módulo puro: o banco e a tela só usam o que sai daqui.
@@ -105,4 +105,23 @@ export function weekdaysToMask(weekdays: number[]): number {
 
 export function maskToWeekdays(mask: number): number[] {
   return [0, 1, 2, 3, 4, 5, 6].filter((d) => (mask & (1 << d)) !== 0);
+}
+
+/** O valor digitado no formulário: porcentagem inteira ou dinheiro (em centavos). */
+export function parseRuleValue(kind: RuleKind, text: string): number | null {
+  return kind === "percent" ? parsePercent(text) : parseCurrency(text);
+}
+
+const PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+
+/** "R$ 172,38 para sextas e sábados": a prévia do formulário. Null se ainda não dá para calcular. */
+export function previewRuleText(rule: Pick<ActiveRule, "weekdays" | "kind" | "value">, basePriceCents: number): string | null {
+  if (rule.weekdays.length === 0 || basePriceCents <= 0 || validateRuleValue(rule.kind, rule.value) !== null) return null;
+  const days = [...new Set(rule.weekdays)].sort((a, b) => a - b);
+  const names = days.length === 7 ? "todos os dias" : joinNames(days.map((d) => PLURAL[d]));
+  return `${formatCurrency(ruleNightPrice(rule, basePriceCents))} para ${names}`;
+}
+
+function joinNames(names: string[]): string {
+  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }

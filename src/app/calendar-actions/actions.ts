@@ -5,6 +5,8 @@ import { getDb } from "@/db/client";
 import { parseCurrency } from "@/lib/domain/money";
 import { requireUser } from "@/lib/access/session";
 import * as service from "@/lib/calendar/service";
+import * as pricing from "@/lib/pricing/service";
+import { parseRuleValue, type RuleKind } from "@/lib/domain/price-rules";
 import type { FormState } from "@/app/access/state";
 
 const text = (d: FormData, field: string) => String(d.get(field) ?? "").trim();
@@ -119,4 +121,29 @@ export async function createAdjustmentAction(_: FormState, d: FormData): Promise
 export async function removeAdjustmentAction(id: number): Promise<void> {
   service.removeAdjustment(getDb(), await actor(), id);
   revalidatePath("/", "layout");
+}
+
+// ---- Regras de preço por dia da semana ----
+
+function parseRule(d: FormData): pricing.RuleInput | string {
+  const kind: RuleKind = text(d, "kind") === "fixed" ? "fixed" : "percent";
+  const value = parseRuleValue(kind, text(d, "value"));
+  if (value === null) return kind === "percent" ? "Informe uma porcentagem inteira, como 10 ou -5." : "Informe o preço no formato 1.234,56.";
+  return { weekdays: d.getAll("weekday").map((w) => Number(w)), kind, value, effectiveFrom: text(d, "from") };
+}
+
+export async function createPriceRuleAction(propertyId: number, _: FormState, d: FormData): Promise<FormState> {
+  const rule = parseRule(d);
+  if (typeof rule === "string") return { error: rule };
+  return response(pricing.createPriceRule(getDb(), await actor(), propertyId, rule), "Regra criada.");
+}
+
+export async function changePriceRuleAction(ruleId: number, _: FormState, d: FormData): Promise<FormState> {
+  const rule = parseRule(d);
+  if (typeof rule === "string") return { error: rule };
+  return response(pricing.changePriceRule(getDb(), await actor(), ruleId, rule), "Regra alterada.");
+}
+
+export async function endPriceRuleAction(ruleId: number, _: FormState, d: FormData): Promise<FormState> {
+  return response(pricing.endPriceRule(getDb(), await actor(), ruleId, text(d, "from")), "Regra removida a partir da data.");
 }

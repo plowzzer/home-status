@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, describeRule, findWeekdayConflict, maskToWeekdays, parsePercent, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
+import { activeRules, describeRule, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
 
 const SAT = 6;
 const FRI = 5;
@@ -154,5 +154,30 @@ describe("máscara dos dias da semana", () => {
     expect(weekdaysToMask([0, 6])).toBe(65);
     expect(maskToWeekdays(0)).toEqual([]);
     expect(maskToWeekdays(127)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe("parseRuleValue", () => {
+  it("porcentagem lê inteiro com sinal; preço fixo lê dinheiro em centavos", () => {
+    expect(parseRuleValue("percent", "+10%")).toBe(10);
+    expect(parseRuleValue("percent", "2,5")).toBeNull();
+    expect(parseRuleValue("fixed", "400,00")).toBe(40000);
+    expect(parseRuleValue("fixed", "R$ 1.234,56")).toBe(123456);
+    expect(parseRuleValue("fixed", "abc")).toBeNull();
+  });
+});
+
+describe("previewRuleText", () => {
+  const nbsp = (t: string | null) => t?.replace(/ /g, " ");
+  it("mostra o preço da noite para os dias, como o Airbnb faz", () => {
+    expect(nbsp(previewRuleText({ weekdays: [6, 5], kind: "percent", value: 2 }, 16900))).toBe("R$ 172,38 para sextas e sábados");
+    expect(nbsp(previewRuleText({ weekdays: [0], kind: "fixed", value: 25000 }, 16900))).toBe("R$ 250,00 para domingos");
+    expect(nbsp(previewRuleText({ weekdays: [0, 1, 2, 3, 4, 5, 6], kind: "percent", value: -10 }, 30000))).toBe("R$ 270,00 para todos os dias");
+  });
+
+  it("sem dias ou com valor inválido não mostra nada", () => {
+    expect(previewRuleText({ weekdays: [], kind: "percent", value: 10 }, 30000)).toBeNull();
+    expect(previewRuleText({ weekdays: [5], kind: "percent", value: 0 }, 30000)).toBeNull();
+    expect(previewRuleText({ weekdays: [5], kind: "percent", value: 10 }, 0)).toBeNull();
   });
 });

@@ -7,7 +7,9 @@ import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
 import { createAdjustmentAction, createPropertyAction, removeAdjustmentAction, togglePropertyAction, updatePropertyAction } from "@/app/calendar-actions/actions";
 import { can, type Role } from "@/lib/access/policies";
-import { listAdjustments, listProperties, type VisibleProperty } from "@/lib/calendar/service";
+import { listAdjustments, listProperties, todayOf, type VisibleProperty } from "@/lib/calendar/service";
+import { listPriceRules, type PriceRuleView } from "@/lib/pricing/service";
+import { PriceRules } from "./price-rules";
 import { requireAccess } from "@/lib/access/session";
 import { formatCurrency } from "@/lib/domain/money";
 import type { Adjustment } from "@/lib/domain/prices";
@@ -43,7 +45,7 @@ function PropertyFields({ i, withPrice }: { i?: VisibleProperty; withPrice: bool
         <TextInput name="checkout" type="time" defaultValue={i?.defaultCheckoutTime ?? "11:00"} required />
       </Field>
       {withPrice ? (
-        <Field label="Preço-base da noite (R$)" hint="Vale quando nenhum ajuste de preço se aplica.">
+        <Field label="Preço-base da noite (R$)" hint="Vale quando nenhum ajuste de preço nem regra se aplica.">
           <TextInput name="price" inputMode="decimal" defaultValue={i?.basePriceCents ? centsToField(i.basePriceCents) : ""} placeholder="350,00" required />
         </Field>
       ) : null}
@@ -119,10 +121,14 @@ async function Content() {
   const db = getDb();
   const properties = listProperties(db, u, { includeInactive: canEdit });
   const adjustmentsByProperty = new Map<number, Adjustment[]>();
+  const rulesByProperty = new Map<number, PriceRuleView[]>();
+  const today = todayOf(new Date());
   if (withPrice) {
     for (const i of properties) {
       const r = listAdjustments(db, u, i.id);
       if (r.ok) adjustmentsByProperty.set(i.id, r.adjustments);
+      const rules = listPriceRules(db, u, i.id);
+      if (rules.ok) rulesByProperty.set(i.id, rules.rules);
     }
   }
   return (
@@ -130,7 +136,7 @@ async function Content() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-3xl font-extrabold tracking-tight">Imóveis e preços</h1>
-          <p className="text-muted-foreground">Cadastro, preço-base e ajustes por data de cada imóvel.</p>
+          <p className="text-muted-foreground">Cadastro, preço-base, regras por dia da semana e ajustes por data de cada imóvel.</p>
         </div>
         {canEdit ? (
           <FormDrawer trigger={<><Plus aria-hidden /> Novo imóvel</>} title="Novo imóvel" description="Horários padrão e preço-base da noite.">
@@ -176,6 +182,9 @@ async function Content() {
                   </>
                 ) : null}
               </div>
+              {withPrice && i.basePriceCents !== undefined && can(role, "prices", "write") ? (
+                <PriceRules propertyId={i.id} basePriceCents={i.basePriceCents} today={today} rules={rulesByProperty.get(i.id) ?? []} />
+              ) : null}
               {withPrice ? <Adjustments propertyId={i.id} canEdit={can(role, "prices", "write")} adjustments={adjustmentsByProperty.get(i.id) ?? []} /> : null}
             </li>
           ))}
