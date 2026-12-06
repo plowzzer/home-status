@@ -10,8 +10,8 @@ import { customerOptions } from "@/lib/customers/service";
 import { formatPeriod, addDays, todayIn } from "@/lib/domain/dates";
 import { dayLabel, joinList, weekdayName, type Week } from "@/lib/domain/week";
 import { NewReservation } from "./reservas/new-reservation";
-import { Agenda, channelClass } from "./agenda";
-import { BLOCK_STYLE } from "./calendario/board";
+import { Agenda } from "./agenda";
+import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;

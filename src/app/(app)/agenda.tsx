@@ -2,15 +2,11 @@ import Link from "next/link";
 import { Ban, LogIn, LogOut, Repeat } from "lucide-react";
 import { weekday, type DateString } from "@/lib/domain/dates";
 import { formatHour, weekdayName, type AgendaDay, type AgendaEvent } from "@/lib/domain/week";
-import { BLOCK_STYLE, CHANNEL_STYLE, OTHER_CHANNEL } from "./calendario/board";
+import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
 
 // Desenho da agenda da semana. O que entra em cada dia vem de domain/week.ts; aqui só se desenha.
 
 const SHORT_WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-
-export function channelClass(channel: string): string {
-  return CHANNEL_STYLE[channel] ?? OTHER_CHANNEL;
-}
 
 function Pill({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 text-xs leading-5 font-semibold ${className}`}>{children}</span>;

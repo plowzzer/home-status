@@ -81,6 +81,12 @@ export async function createReservationAction(_: FormState, d: FormData): Promis
   return r.warning ? { warning: `Reserva lançada. ${r.warning}` } : { warning: "Reserva lançada.", done: true };
 }
 
+/** Resumo ao vivo do formulário de Nova reserva (não grava nada). */
+export async function previewReservationAction(propertyId: number, checkIn: string, checkOut: string): Promise<service.ReservationPreview | { error: string }> {
+  const r = service.previewReservation(getDb(), await actor(), { propertyId, checkIn, checkOut });
+  return r.ok ? r.preview : { error: r.message };
+}
+
 export async function createBlockAction(_: FormState, d: FormData): Promise<FormState> {
   const r = service.createBlock(getDb(), await actor(), {
     propertyId: integer(d, "property"),

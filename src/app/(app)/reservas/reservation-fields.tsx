@@ -1,0 +1,178 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { previewReservationAction } from "@/app/calendar-actions/actions";
+import { channelClass } from "@/components/channel-style";
+import { Field, SelectInput, TextInput } from "@/components/ui/field";
+import type { ReservationPreview } from "@/lib/calendar/service";
+import { formatCurrency, parseCurrency } from "@/lib/domain/money";
+import { formatShortPeriod } from "@/lib/domain/reservation-summary";
+
+type Preview = ReservationPreview | { error: string };
+
+/**
+ * Os campos da Nova reserva com o Resumo ao lado do que se digita: noites, valor bruto sugerido pelo calendário
+ * e se as datas estão livres. O cliente e a anotação entram prontos (`customerSlot`, `noteSlot`).
+ */
+export function ReservationFields({
+  properties,
+  channels,
+  currentProperty,
+  canSeeAmounts,
+  customerSlot,
+  noteSlot,
+}: {
+  properties: { id: number; name: string }[];
+  channels: { id: number; name: string }[];
+  currentProperty?: number;
+  canSeeAmounts: boolean;
+  customerSlot: ReactNode;
+  noteSlot: ReactNode;
+}) {
+  const [property, setProperty] = useState(String(currentProperty ?? properties[0]?.id ?? ""));
+  const [channel, setChannel] = useState(String(channels[0]?.id ?? ""));
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+  const [amount, setAmount] = useState("");
+  const [result, setResult] = useState<{ key: string; data: Preview } | null>(null);
+
+  const wrongOrder = checkIn !== "" && checkOut !== "" && checkOut <= checkIn;
+  const ready = checkIn !== "" && checkOut !== "" && !wrongOrder;
+  const key = `${property}|${checkIn}|${checkOut}`;
+
+  useEffect(() => {
+    if (!ready) return;
+    let stale = false;
+    previewReservationAction(Number(property), checkIn, checkOut).then((data) => {
+      if (!stale) setResult({ key, data });
+    });
+    return () => {
+      stale = true;
+    };
+  }, [ready, key, property, checkIn, checkOut]);
+
+  // O resultado só vale para as datas e o imóvel de agora; enquanto chega o novo, não mostra o velho.
+  const data = ready && result?.key === key ? result.data : null;
+  const preview = data && !("error" in data) ? data : null;
+  const typed = amount.trim() === "" ? null : parseCurrency(amount);
+  const grossCents = typed ?? preview?.suggestion?.totalCents ?? null;
+  const suggestionText = preview?.suggestion
+    ? preview.suggestion.perNightCents !== null
+      ? `${preview.nights} ${preview.nights === 1 ? "noite" : "noites"} × ${formatCurrency(preview.suggestion.perNightCents)}`
+      : `${preview.nights} noites, somando o preço de cada uma`
+    : null;
+  const channelName = channels.find((c) => String(c.id) === channel)?.name ?? "";
+  const propertyName = properties.find((p) => String(p.id) === property)?.name ?? "";
+
+  return (
+    <>
+      <Field label="Imóvel">
+        <SelectInput name="property" value={property} onChange={(e) => setProperty(e.target.value)}>
+          {properties.map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name}
+            </option>
+          ))}
+        </SelectInput>
+      </Field>
+
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-semibold">Canal</legend>
+        <div className="flex flex-wrap gap-2">
+          {channels.map((c) => {
+            const on = String(c.id) === channel;
+            return (
+              <label
+                key={c.id}
+                className={`inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-5 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/40 ${
+                  on ? `${channelClass(c.name)} shadow-[inset_0_0_0_1px_var(--primary)]` : "bg-card"
+                }`}
+              >
+                <input type="radio" name="channel" value={c.id} checked={on} onChange={() => setChannel(String(c.id))} className="sr-only" />
+                {c.name}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Entrada">
+          <TextInput name="checkIn" type="date" required value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+        </Field>
+        <Field label="Saída">
+          <TextInput name="checkOut" type="date" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+        </Field>
+      </div>
+      <p className="text-muted-foreground -mt-2 text-xs">A saída não ocupa a noite: outra reserva pode entrar no mesmo dia.</p>
+
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Hóspedes">
+          <TextInput name="guests" type="number" min={1} max={99} defaultValue={2} required />
+        </Field>
+        {canSeeAmounts ? (
+          <Field label="Valor bruto (R$)">
+            <TextInput name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={preview?.suggestion ? formatCurrency(preview.suggestion.totalCents) : "sugerido"} />
+          </Field>
+        ) : null}
+      </div>
+      {canSeeAmounts ? (
+        <p className="text-muted-foreground -mt-2 text-xs">
+          {suggestionText ? `Sugerido pelo calendário: ${suggestionText}. Você pode digitar o valor real da reserva.` : "Em branco: usa o preço do calendário."}
+        </p>
+      ) : null}
+
+      {customerSlot}
+      {noteSlot}
+
+      <section aria-labelledby="resumo" className="bg-muted flex flex-col gap-2 rounded-2xl p-4 text-sm">
+        <h3 id="resumo" className="font-bold">
+          Resumo
+        </h3>
+        <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1">
+          <dt className="text-muted-foreground">Imóvel</dt>
+          <dd className="font-semibold">{propertyName}</dd>
+          <dt className="text-muted-foreground">Canal</dt>
+          <dd className="font-semibold">{channelName}</dd>
+          <dt className="text-muted-foreground">Período</dt>
+          <dd className="font-semibold">{ready ? formatShortPeriod(checkIn, checkOut) : "—"}</dd>
+          <dt className="text-muted-foreground">Noites</dt>
+          <dd className="font-semibold">{preview ? preview.nights : "—"}</dd>
+          {canSeeAmounts ? (
+            <>
+              <dt className="text-muted-foreground">Valor bruto</dt>
+              <dd className="font-semibold">{grossCents !== null ? formatCurrency(grossCents) : "—"}</dd>
+            </>
+          ) : null}
+        </dl>
+        <div role="status" aria-live="polite">
+          {wrongOrder ? (
+            <Status tone="error">A saída precisa ser depois da entrada.</Status>
+          ) : !ready ? (
+            <p className="text-muted-foreground">Informe a entrada e a saída para conferir as datas.</p>
+          ) : data === null ? (
+            <p className="text-muted-foreground">Conferindo as datas…</p>
+          ) : "error" in data ? (
+            <Status tone="error">{data.error}</Status>
+          ) : data.free ? (
+            <Status tone="ok">Datas livres: sem conflito com outras reservas ou bloqueios.</Status>
+          ) : (
+            <Status tone="error">{data.conflict}</Status>
+          )}
+          {preview?.minimumStay ? <Status tone="warn">Nessa data a estadia mínima é de {preview.minimumStay} noites.</Status> : null}
+        </div>
+      </section>
+    </>
+  );
+}
+
+function Status({ tone, children }: { tone: "ok" | "error" | "warn"; children: ReactNode }) {
+  const Icon = tone === "ok" ? CircleCheck : tone === "error" ? CircleAlert : TriangleAlert;
+  const color = tone === "ok" ? "text-[#006c10]" : tone === "error" ? "text-destructive" : "text-[#b4400a]";
+  return (
+    <p className={`flex items-start gap-2 font-semibold ${color}`}>
+      <Icon aria-hidden className="mt-0.5 size-4 shrink-0" /> {children}
+    </p>
+  );
+}

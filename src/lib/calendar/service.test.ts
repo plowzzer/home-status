@@ -294,3 +294,41 @@ describe("anotação inicial da reserva", () => {
     expect(db.select().from(noteTable).where(eq(noteTable.reservationId, id)).all()).toEqual([]);
   });
 });
+
+describe("resumo da nova reserva", () => {
+  const preview = (checkIn: string, checkOut: string, actor = owner, propertyId = houseId) => s.previewReservation(db, actor, { propertyId, checkIn, checkOut });
+
+  it("conta as noites, sugere o valor e diz que as datas estão livres", () => {
+    const { preview: p } = ok(preview("2026-12-22", "2026-12-27"));
+    expect(p.nights).toBe(5);
+    expect(p.free).toBe(true);
+    expect(p.suggestion?.totalCents).toBe(5 * 30000);
+    expect(p.suggestion?.perNightCents).toBe(30000);
+  });
+
+  it("soma os preços quando há ajuste no meio do período", () => {
+    ok(s.createAdjustment(db, owner, { propertyId: houseId, firstNight: "2026-12-24", lastNight: "2026-12-25", priceCents: 60000, minimumStay: null }));
+    const { preview: p } = ok(preview("2026-12-22", "2026-12-27"));
+    expect(p.suggestion).toEqual({ totalCents: 3 * 30000 + 2 * 60000, perNightCents: null });
+  });
+
+  it("avisa de conflito com reserva ou bloqueio, mas deixa sair e entrar no mesmo dia", () => {
+    ok(s.createReservation(db, owner, reservation(houseId, "2026-12-22", "2026-12-27")));
+    expect(ok(preview("2026-12-25", "2026-12-28")).preview).toMatchObject({ free: false });
+    expect(ok(preview("2026-12-25", "2026-12-28")).preview.conflict).toMatch(/reserva/);
+    expect(ok(preview("2026-12-27", "2026-12-29")).preview.free).toBe(true);
+    ok(s.createBlock(db, owner, { propertyId: houseId, firstNight: "2026-12-30", lastNight: "2026-12-31", reason: "" }));
+    expect(ok(preview("2026-12-29", "2027-01-02")).preview.conflict).toMatch(/bloqueio/);
+  });
+
+  it("avisa quando a estadia é menor que o mínimo do ajuste", () => {
+    ok(s.createAdjustment(db, owner, { propertyId: houseId, firstNight: "2026-12-20", lastNight: "2026-12-31", priceCents: 55000, minimumStay: 5 }));
+    expect(ok(preview("2026-12-22", "2026-12-24")).preview.minimumStay).toBe(5);
+    expect(ok(preview("2026-12-22", "2026-12-28")).preview.minimumStay).toBeUndefined();
+  });
+
+  it("recusa datas inválidas e quem não pode lançar reservas", () => {
+    expect(preview("2026-12-27", "2026-12-22").ok).toBe(false);
+    expect(preview("2026-12-22", "2026-12-27", staff).ok).toBe(false);
+  });
+});

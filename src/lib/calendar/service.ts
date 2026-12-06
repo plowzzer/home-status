@@ -6,7 +6,8 @@ import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
 import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, type DateString, type Month } from "@/lib/domain/dates";
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
-import { minimumStayAtCheckIn, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
+import { minimumStayAtCheckIn, nightPrice, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
+import { summarizePrices } from "@/lib/domain/reservation-summary";
 
 export type Actor = { id: number; role: Role };
 
@@ -248,6 +249,41 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   );
   if ("conflict" in r && r.conflict) return { ok: false, reason: "conflict", message: describeConflict(r.conflict) };
   return { ok: true, id: r.id!, ...(warnings.length ? { warning: warnings.join(" ") } : {}) };
+}
+
+export type ReservationPreview = {
+  nights: number;
+  free: boolean;
+  /** Por que não está livre. */
+  conflict?: string;
+  /** Só para quem vê preços. */
+  suggestion?: { totalCents: number; perNightCents: number | null };
+  /** Estadia mínima do ajuste que vale na entrada, se a estadia for mais curta (só para quem vê preços). */
+  minimumStay?: number;
+};
+
+/** O que o formulário de Nova reserva mostra antes de salvar: noites, valor sugerido e se as datas estão livres. */
+export function previewReservation(
+  db: Db,
+  actor: Actor,
+  d: { propertyId: number; checkIn: DateString; checkOut: DateString },
+): { ok: true; preview: ReservationPreview } | Failure {
+  if (!can(actor.role, "reservation", "write")) return noPermission;
+  const prop = visibleProperty(db, actor, d.propertyId);
+  if (!prop) return notFound("Imóvel");
+  const rangeError = validateRange(d);
+  if (rangeError) return invalid(rangeError);
+  const conflict = findConflict({ type: "reservation", ...d }, touchingOccupancies(db, prop.id, d.checkIn, d.checkOut));
+  const nights = nightsBetween(d.checkIn, d.checkOut);
+  const preview: ReservationPreview = { nights, free: !conflict };
+  if (conflict) preview.conflict = describeConflict(conflict);
+  if (can(actor.role, "prices", "read")) {
+    const adjustments = propertyAdjustments(db, prop.id);
+    preview.suggestion = summarizePrices(listNights(d.checkIn, d.checkOut).map((n) => nightPrice(n, prop.basePriceCents, adjustments)));
+    const minimum = minimumStayAtCheckIn(d.checkIn, adjustments);
+    if (minimum !== null && nights < minimum) preview.minimumStay = minimum;
+  }
+  return { ok: true, preview };
 }
 
 /** Desistência: grava quem desistiu, quando e o valor retido. A Reserva fica no histórico e libera as datas. */
