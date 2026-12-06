@@ -97,3 +97,12 @@ export function describeValue(rule: Pick<ActiveRule, "kind" | "value">): string 
   if (rule.kind === "fixed") return formatCurrency(rule.value);
   return `${rule.value > 0 ? "+" : "−"}${Math.abs(rule.value)}%`;
 }
+
+/** Dias da semana como bits (bit 0 = domingo ... bit 6 = sábado), a forma em que o banco guarda. */
+export function weekdaysToMask(weekdays: number[]): number {
+  return weekdays.reduce((mask, d) => mask | (1 << d), 0);
+}
+
+export function maskToWeekdays(mask: number): number[] {
+  return [0, 1, 2, 3, 4, 5, 6].filter((d) => (mask & (1 << d)) !== 0);
+}

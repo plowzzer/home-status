@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, describeRule, findWeekdayConflict, parsePercent, ruleNightPrice, validateRuleValue, type RuleVersion } from "./price-rules";
+import { activeRules, describeRule, findWeekdayConflict, maskToWeekdays, parsePercent, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
 
 const SAT = 6;
 const FRI = 5;
@@ -144,5 +144,15 @@ describe("describeRule", () => {
     expect(describeRule({ weekdays: [SUN], kind: "percent", value: -5 })).toBe("dom · −5%");
     expect(describeRule({ weekdays: [FRI, SAT, SUN], kind: "fixed", value: 40000 }).replace(/\u00a0/g, " ")).toBe("dom, sex e sáb · R$ 400,00");
     expect(describeRule({ weekdays: [0, 1, 2, 3, 4, 5, 6], kind: "percent", value: 3 })).toBe("todos os dias · +3%");
+  });
+});
+
+describe("máscara dos dias da semana", () => {
+  it("vai e volta, em ordem", () => {
+    expect(maskToWeekdays(weekdaysToMask([6, 5]))).toEqual([5, 6]);
+    expect(weekdaysToMask([0])).toBe(1);
+    expect(weekdaysToMask([0, 6])).toBe(65);
+    expect(maskToWeekdays(0)).toEqual([]);
+    expect(maskToWeekdays(127)).toEqual([0, 1, 2, 3, 4, 5, 6]);
   });
 });

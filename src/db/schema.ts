@@ -190,6 +190,39 @@ export const priceAdjustment = sqliteTable(
   (t) => [index("adjustment_property_start").on(t.propertyId, t.start)],
 );
 
+// Regras de preço por dia da semana. A regra é só a identidade; cada mudança é uma versão com vigência ("a partir de").
+export const priceRule = sqliteTable(
+  "price_rule",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("price_rule_property").on(t.propertyId)],
+);
+
+export const priceRuleVersion = sqliteTable(
+  "price_rule_version",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    ruleId: integer("rule_id")
+      .notNull()
+      .references(() => priceRule.id, { onDelete: "cascade" }),
+    effectiveFrom: text("effective_from").notNull(), // AAAA-MM-DD
+    // A regra deixa de valer a partir de effectiveFrom.
+    ended: integer("ended", { mode: "boolean" }).notNull().default(false),
+    // Dias da semana em bits: bit 0 = domingo ... bit 6 = sábado.
+    weekdays: integer("weekdays").notNull(),
+    kind: text("kind", { enum: ["percent", "fixed"] }).notNull(),
+    // Porcentagem inteira (pode ser negativa) ou preço da noite em centavos.
+    value: integer("value").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("price_rule_version_rule").on(t.ruleId, t.effectiveFrom)],
+);
+
 // Quais Imóveis cada Usuário com Papel Equipe pode ver.
 export const userProperty = sqliteTable(
   "user_property",

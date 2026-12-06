@@ -4,12 +4,15 @@ import { priceAdjustment, block, channel, customer, note, property, reservation,
 import { can, type Role } from "@/lib/access/policies";
 import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
-import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, type DateString, type Month } from "@/lib/domain/dates";
+import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, todayIn, type DateString, type Month } from "@/lib/domain/dates";
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
 import { minimumStayAtCheckIn, nightPrice, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
 import { summarizePrices } from "@/lib/domain/reservation-summary";
 
 export type Actor = { id: number; role: Role };
+
+/** O dia de hoje no fuso do app: a data de lançamento, que decide qual versão das Regras de preço vale. */
+export const todayOf = (now: Date): DateString => todayIn(process.env.TZ ?? "America/Sao_Paulo", now);
 
 export type Failure = {
   ok: false;
