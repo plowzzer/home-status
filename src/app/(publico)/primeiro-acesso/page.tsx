@@ -7,6 +7,9 @@ import { Formulario } from "@/app/acesso/formulario";
 import { acaoPrimeiroAcesso } from "@/app/acesso/actions";
 import { existeUsuario } from "@/lib/acesso/servico";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 export default function PaginaPrimeiroAcesso() {
   return (
     <Suspense>

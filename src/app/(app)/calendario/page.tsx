@@ -11,6 +11,9 @@ import { GradeMes } from "./grade-mes";
 import { LinhaDoTempo } from "./linha-tempo";
 import { ListasDoMes, Paineis, type Papeis } from "./paineis";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 const NOMES_MES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 export default function Calendario({ searchParams }: PageProps<"/calendario">) {

@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
+import { io } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { pode, type Acao, type Papel, type Recurso } from "./politicas";
@@ -44,6 +45,8 @@ export async function sairDaSessao(): Promise<void> {
 export const usuarioAtual = cache(async (): Promise<UsuarioPublico | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
+  // A validade da sessão depende da hora atual: isso só pode rodar a cada requisição, nunca no HTML pré-gerado.
+  await io();
   return usuarioPorToken(getDb(), segredo(), token);
 });
 

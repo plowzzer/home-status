@@ -8,6 +8,9 @@ import { acaoEntrar } from "@/app/acesso/actions";
 import { existeUsuario } from "@/lib/acesso/servico";
 import { usuarioAtual } from "@/lib/acesso/sessao";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 export default function PaginaEntrar({ searchParams }: PageProps<"/entrar">) {
   return (
     <Suspense>

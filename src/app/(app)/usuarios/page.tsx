@@ -10,6 +10,9 @@ import { imoveisDaEquipe, listarImoveis } from "@/lib/calendario/servico";
 import { listarConvitesPendentes, listarUsuarios } from "@/lib/acesso/servico";
 import { exigirPode } from "@/lib/acesso/sessao";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 const ROTULO: Record<string, string> = { dono: "Dono", gestor: "Gestor", equipe: "Equipe" };
 
 export default function Usuarios() {

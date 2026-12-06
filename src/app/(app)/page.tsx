@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { exigirPode } from "@/lib/acesso/sessao";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 export default function Painel() {
   return (
     <Suspense>

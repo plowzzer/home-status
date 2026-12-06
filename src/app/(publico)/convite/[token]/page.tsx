@@ -8,6 +8,9 @@ import { acaoAceitarConvite } from "@/app/acesso/actions";
 import { segredoDaSessao } from "@/lib/acesso/segredo";
 import { lerToken } from "@/lib/acesso/servico";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 export default function PaginaConvite({ params }: PageProps<"/convite/[token]">) {
   return (
     <Suspense>

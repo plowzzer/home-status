@@ -10,6 +10,9 @@ import { listarImoveis, type ImovelVisivel } from "@/lib/calendario/servico";
 import { exigirPode } from "@/lib/acesso/sessao";
 import { formatarReais } from "@/lib/dominio/dinheiro";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 export default function Imoveis() {
   return (
     <Suspense>

@@ -6,6 +6,9 @@ import { acaoSair } from "@/app/acesso/actions";
 import { pode, type Papel, type Recurso } from "@/lib/acesso/politicas";
 import { exigirUsuario } from "@/lib/acesso/sessao";
 
+// Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
+export const instant = false;
+
 const ROTULO_PAPEL: Record<Papel, string> = { dono: "Dono", gestor: "Gestor", equipe: "Equipe" };
 
 const MENU: { href: string; rotulo: string; recurso: Recurso; icone: typeof Users }[] = [
