@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, describeRule, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
+import { activeRules, describeRule, endDate, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
 
 const SAT = 6;
 const FRI = 5;
@@ -85,6 +85,15 @@ describe("activeRules", () => {
     expect(activeRules([v1, end], "2026-12-24")).toEqual([]);
   });
 
+  it("remover é definitivo: uma mudança agendada para depois da remoção nunca volta a valer", () => {
+    const v1 = version(1, "2026-12-01", [SAT], "percent", 10);
+    const end = version(1, "2026-12-10", [SAT], "percent", 10, true);
+    const later = version(1, "2026-12-18", [SAT], "percent", 30);
+    expect(activeRules([v1, end, later], "2026-12-09")[0].value).toBe(10);
+    expect(activeRules([v1, end, later], "2026-12-10")).toEqual([]);
+    expect(activeRules([v1, end, later], "2026-12-20")).toEqual([]);
+  });
+
   it("duas versões no mesmo dia: a criada por último vence", () => {
     const a = version(1, "2026-12-20", [SAT], "percent", 10);
     const b = version(1, "2026-12-20", [SAT], "percent", 30);
@@ -133,8 +142,22 @@ describe("findWeekdayConflict", () => {
     expect(findWeekdayConflict([future], version(2, "2026-12-10", [SAT], "percent", 5))).toBe("Sábado já tem uma regra.");
   });
 
+  it("uma mudança que nunca vai valer (depois da remoção) não conflita", () => {
+    const old = version(1, "2026-12-01", [SAT], "percent", 10);
+    const end = version(1, "2026-12-10", [SAT], "percent", 10, true);
+    const dead = version(1, "2026-12-18", [SAT], "percent", 30);
+    expect(findWeekdayConflict([old, end, dead], version(2, "2026-12-12", [SAT], "percent", 5))).toBeNull();
+  });
+
   it("remover nunca conflita", () => {
     expect(findWeekdayConflict([weekend()], version(1, "2026-12-20", [FRI, SAT], "percent", 10, true))).toBeNull();
+  });
+});
+
+describe("endDate", () => {
+  it("é a data em que a regra deixa de valer, ou null", () => {
+    expect(endDate([version(1, "2026-12-01", [SAT], "percent", 10)])).toBeNull();
+    expect(endDate([version(1, "2026-12-01", [SAT], "percent", 10), version(1, "2026-12-20", [SAT], "percent", 10, true), version(1, "2026-12-10", [SAT], "percent", 10, true)])).toBe("2026-12-10");
   });
 });
 

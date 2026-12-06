@@ -97,6 +97,23 @@ describe("alterar e remover", () => {
     expect(s.createPriceRule(c.db, c.owner, c.houseId, input({ value: 3, effectiveFrom: "2026-12-19" }), now)).toMatchObject({ ok: false, reason: "conflict" });
   });
 
+  it("remover antes de uma mudança agendada a torna morta: ela não aparece nem volta a valer", () => {
+    const { id } = ok(s.createPriceRule(c.db, c.owner, c.houseId, input(), now));
+    ok(s.changePriceRule(c.db, c.owner, id, input({ value: 20, effectiveFrom: "2026-12-18" }), now));
+    ok(s.endPriceRule(c.db, c.owner, id, "2026-12-10", now));
+    const [rule] = ok(s.listPriceRules(c.db, c.owner, c.houseId, now)).rules;
+    expect(rule.scheduled).toMatchObject([{ effectiveFrom: "2026-12-10", ended: true }]);
+    expect(s.rulesInEffect(c.db, c.houseId, "2026-12-20")).toEqual([]);
+  });
+
+  it("não altera uma regra para depois do dia em que ela deixa de valer, nem remove duas vezes", () => {
+    const { id } = ok(s.createPriceRule(c.db, c.owner, c.houseId, input(), now));
+    ok(s.endPriceRule(c.db, c.owner, id, "2026-12-24", now));
+    expect(s.changePriceRule(c.db, c.owner, id, input({ value: 20, effectiveFrom: "2026-12-24" }), now)).toMatchObject({ ok: false, reason: "invalid", message: expect.stringContaining("24/12/2026") });
+    ok(s.changePriceRule(c.db, c.owner, id, input({ value: 20, effectiveFrom: "2026-12-23" }), now));
+    expect(s.endPriceRule(c.db, c.owner, id, "2026-12-30", now)).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
   it("uma regra já removida não se altera nem se remove de novo", () => {
     const { id } = ok(s.createPriceRule(c.db, c.owner, c.houseId, input(), now));
     ok(s.endPriceRule(c.db, c.owner, id, "2026-12-06", now));

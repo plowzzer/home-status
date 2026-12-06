@@ -49,15 +49,31 @@ export function parsePercent(text: string): number | null {
   return /^[+-]?\d+$/.test(t) ? Number(t) : null;
 }
 
-/** As regras vigentes numa data: de cada regra vale a versão mais recente com vigência até ali. */
+/** O dia em que a regra deixa de valer (a primeira versão de remoção), ou null. Remover é definitivo. */
+export function endDate(versions: RuleVersion[]): DateString | null {
+  const ends = versions.filter((v) => v.ended).map((v) => v.effectiveFrom);
+  return ends.length === 0 ? null : ends.reduce((a, b) => (a < b ? a : b));
+}
+
+/**
+ * As regras vigentes numa data: de cada regra vale a versão mais recente com vigência até ali. Depois do dia em
+ * que a regra é removida ela não volta, mesmo que haja uma mudança agendada para depois.
+ */
 export function activeRules(versions: RuleVersion[], asOf: DateString): ActiveRule[] {
-  const latest = new Map<number, RuleVersion>();
-  for (const v of versions) {
-    if (v.effectiveFrom > asOf) continue;
-    const current = latest.get(v.ruleId);
-    if (!current || v.effectiveFrom > current.effectiveFrom || (v.effectiveFrom === current.effectiveFrom && v.id > current.id)) latest.set(v.ruleId, v);
+  const byRule = new Map<number, RuleVersion[]>();
+  for (const v of versions) byRule.set(v.ruleId, [...(byRule.get(v.ruleId) ?? []), v]);
+  const active: ActiveRule[] = [];
+  for (const [ruleId, own] of byRule) {
+    const end = endDate(own);
+    if (end !== null && end <= asOf) continue;
+    let latest: RuleVersion | null = null;
+    for (const v of own) {
+      if (v.ended || v.effectiveFrom > asOf) continue;
+      if (!latest || v.effectiveFrom > latest.effectiveFrom || (v.effectiveFrom === latest.effectiveFrom && v.id > latest.id)) latest = v;
+    }
+    if (latest) active.push({ ruleId, weekdays: latest.weekdays, kind: latest.kind, value: latest.value });
   }
-  return [...latest.values()].filter((v) => !v.ended).map((v) => ({ ruleId: v.ruleId, weekdays: v.weekdays, kind: v.kind, value: v.value }));
+  return active;
 }
 
 /**

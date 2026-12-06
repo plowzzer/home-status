@@ -3,9 +3,10 @@ import type { Db } from "@/db/client";
 import { priceRule, priceRuleVersion } from "@/db/schema";
 import { can } from "@/lib/access/policies";
 import { invalid, noPermission, notFound, todayOf, visibleProperty, type Actor, type Failure } from "@/lib/calendar/service";
-import { isDate, type DateString } from "@/lib/domain/dates";
+import { formatDateBr, isDate, type DateString } from "@/lib/domain/dates";
 import {
   activeRules,
+  endDate,
   findWeekdayConflict,
   validateRuleValue,
   weekdaysToMask,
@@ -83,6 +84,8 @@ function liveRule(db: Db, actor: Actor, ruleId: number, today: DateString): { pr
   const rule = db.select().from(priceRule).where(eq(priceRule.id, ruleId)).get();
   if (!rule || !visibleProperty(db, actor, rule.propertyId)) return null;
   const versions = ruleVersions(db, rule.propertyId).filter((v) => v.ruleId === ruleId);
+  const end = endDate(versions);
+  if (end !== null && end <= today) return null; // já deixou de valer
   const stillExists = activeRules(versions, today).length > 0 || versions.some((v) => v.effectiveFrom > today && !v.ended);
   return stillExists ? { propertyId: rule.propertyId, versions } : null;
 }
@@ -95,6 +98,8 @@ export function changePriceRule(db: Db, actor: Actor, ruleId: number, d: RuleInp
   if (!rule) return notFound("Regra");
   const checked = validateInput(d, today);
   if (typeof checked === "string") return invalid(checked);
+  const end = endDate(rule.versions);
+  if (end !== null && d.effectiveFrom >= end) return invalid(`Essa regra deixa de valer em ${formatDateBr(end)}: escolha uma data antes disso.`);
   const r = addVersion(db, ruleId, rule.propertyId, { effectiveFrom: d.effectiveFrom, ended: false, weekdays: checked.weekdays, kind: d.kind, value: d.value }, now);
   return r.ok ? { ok: true } : r;
 }
@@ -107,6 +112,8 @@ export function endPriceRule(db: Db, actor: Actor, ruleId: number, effectiveFrom
   if (!rule) return notFound("Regra");
   const dateError = validateDate(effectiveFrom, today);
   if (dateError) return invalid(dateError);
+  const end = endDate(rule.versions);
+  if (end !== null) return invalid(`Essa regra já deixa de valer em ${formatDateBr(end)}.`);
   // A versão que termina leva os dias e o valor da que valia, só para não deixar campos vazios.
   const last = [...rule.versions].filter((v) => !v.ended).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id).pop()!;
   const r = addVersion(db, ruleId, rule.propertyId, { effectiveFrom, ended: true, weekdays: last.weekdays, kind: last.kind, value: last.value }, now);
@@ -124,7 +131,9 @@ export function listPriceRules(db: Db, actor: Actor, propertyId: number, now = n
   for (const [id, versions] of byRule) {
     const current = activeRules(versions, today)[0];
     const currentVersion = current ? versions.filter((v) => v.effectiveFrom <= today).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id).pop()! : null;
-    const scheduled = versions.filter((v) => v.effectiveFrom > today).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id);
+    const end = endDate(versions);
+    // Mudanças agendadas para depois da remoção nunca vão valer: não aparecem.
+    const scheduled = versions.filter((v) => v.effectiveFrom > today && (end === null || v.effectiveFrom < end || (v.ended && v.effectiveFrom === end))).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id);
     if (!currentVersion && !scheduled.some((v) => !v.ended)) continue;
     rules.push({ id, current: currentVersion ? view(currentVersion) : null, scheduled: scheduled.map(view) });
   }
