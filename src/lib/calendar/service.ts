@@ -8,6 +8,7 @@ import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, t
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
 import { minimumStayAtCheckIn, nightPrice, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
 import { summarizePrices } from "@/lib/domain/reservation-summary";
+import { rulesInEffect } from "@/lib/pricing/rules";
 
 export type Actor = { id: number; role: Role };
 
@@ -227,7 +228,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   }
 
   const adjustments = propertyAdjustments(db, prop.id);
-  const amount = d.grossAmountCents ?? suggestedAmount(d.checkIn, d.checkOut, prop.basePriceCents, adjustments);
+  const amount = d.grossAmountCents ?? suggestedAmount(d.checkIn, d.checkOut, prop.basePriceCents, adjustments, rulesInEffect(db, prop.id, todayOf(now)));
   const minimum = minimumStayAtCheckIn(d.checkIn, adjustments);
   const nights = nightsBetween(d.checkIn, d.checkOut);
   if (minimum !== null && nights < minimum) warnings.push(`Atenção: nessa data a estadia mínima é de ${minimum} noites.`);
@@ -270,6 +271,7 @@ export function previewReservation(
   db: Db,
   actor: Actor,
   d: { propertyId: number; checkIn: DateString; checkOut: DateString },
+  now = new Date(),
 ): { ok: true; preview: ReservationPreview } | Failure {
   if (!can(actor.role, "reservation", "write")) return noPermission;
   const prop = visibleProperty(db, actor, d.propertyId);
@@ -282,7 +284,8 @@ export function previewReservation(
   if (conflict) preview.conflict = describeConflict(conflict);
   if (can(actor.role, "prices", "read")) {
     const adjustments = propertyAdjustments(db, prop.id);
-    preview.suggestion = summarizePrices(listNights(d.checkIn, d.checkOut).map((n) => nightPrice(n, prop.basePriceCents, adjustments)));
+    const rules = rulesInEffect(db, prop.id, todayOf(now));
+    preview.suggestion = summarizePrices(listNights(d.checkIn, d.checkOut).map((n) => nightPrice(n, prop.basePriceCents, adjustments, rules)));
     const minimum = minimumStayAtCheckIn(d.checkIn, adjustments);
     if (minimum !== null && nights < minimum) preview.minimumStay = minimum;
   }
@@ -406,13 +409,13 @@ function monthBounds(month: Month): { start: DateString; end: DateString } {
   return { start: dateInMonth(month, 1), end: addDays(dateInMonth(month, daysInMonth(month.year, month.month)), 1) };
 }
 
-function readMonth(db: Db, actor: Actor, prop: PropertyRow, month: Month) {
+function readMonth(db: Db, actor: Actor, prop: PropertyRow, month: Month, asOf: DateString) {
   const { start, end } = monthBounds(month);
-  return readPeriod(db, actor, prop, start, end);
+  return readPeriod(db, actor, prop, start, end, asOf);
 }
 
 /** Tudo de um imóvel em [start, end): dias, reservas, bloqueios e ajustes. Ponto único de leitura do calendário. */
-function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, end: DateString) {
+function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, end: DateString, asOf: DateString) {
   const withAmount = can(actor.role, "reservation_amounts", "read");
   const withCustomer = can(actor.role, "customer_name", "read");
   const withCancellation = can(actor.role, "cancellation", "read");
@@ -448,6 +451,8 @@ function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, 
     {
       basePrice: prop.basePriceCents,
       adjustments: canSeePrices ? propertyAdjustments(db, prop.id) : [],
+      // Os preços do calendário são os de uma reserva lançada hoje (`asOf`).
+      rules: canSeePrices ? rulesInEffect(db, prop.id, asOf) : [],
       reservations: reservations.map((r) => ({ id: r.id, checkIn: r.checkIn, checkOut: r.checkOut, cancelled: r.cancelled })),
       blocks: blocks.map((b) => ({ id: b.id, checkIn: b.checkIn, checkOut: b.checkOut })),
     },
@@ -456,25 +461,25 @@ function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, 
   return { property: toVisible(prop, actor), days, reservations, blocks, adjustments };
 }
 
-export function monthCalendar(db: Db, actor: Actor, propertyId: number, month: Month) {
+export function monthCalendar(db: Db, actor: Actor, propertyId: number, month: Month, now = new Date()) {
   const prop = visibleProperty(db, actor, propertyId);
   if (!prop) return notFound("Imóvel");
-  return { ok: true as const, ...readMonth(db, actor, prop, month) };
+  return { ok: true as const, ...readMonth(db, actor, prop, month, todayOf(now)) };
 }
 
-export function monthReservations(db: Db, actor: Actor, propertyId: number, month: Month) {
-  const c = monthCalendar(db, actor, propertyId, month);
+export function monthReservations(db: Db, actor: Actor, propertyId: number, month: Month, now = new Date()) {
+  const c = monthCalendar(db, actor, propertyId, month, now);
   return c.ok ? { ok: true as const, reservations: c.reservations } : c;
 }
 
 /** Vários imóveis lado a lado: só entram os que o usuário pode ver. */
-export function timeline(db: Db, actor: Actor, propertyIds: number[], month: Month) {
+export function timeline(db: Db, actor: Actor, propertyIds: number[], month: Month, now = new Date()) {
   const requested = new Set(propertyIds);
   const properties = allowedProperties(db, actor)
     .filter((i) => requested.has(i.id))
     .sort((a, b) => propertyIds.indexOf(a.id) - propertyIds.indexOf(b.id))
     .map((prop) => {
-      const { property: v, days, reservations, blocks, adjustments } = readMonth(db, actor, prop, month);
+      const { property: v, days, reservations, blocks, adjustments } = readMonth(db, actor, prop, month, todayOf(now));
       return { property: v, days, reservations, blocks, adjustments };
     });
   return { ok: true as const, properties };
@@ -482,11 +487,11 @@ export function timeline(db: Db, actor: Actor, propertyIds: number[], month: Mon
 
 
 /** Um período qualquer (uma quinzena, por exemplo) de vários imóveis. Só entram os imóveis que o usuário pode ver. */
-export function periodCalendar(db: Db, actor: Actor, propertyIds: number[], start: DateString, end: DateString) {
+export function periodCalendar(db: Db, actor: Actor, propertyIds: number[], start: DateString, end: DateString, now = new Date()) {
   const requested = new Set(propertyIds);
   const properties = allowedProperties(db, actor)
     .filter((i) => requested.has(i.id))
-    .map((prop) => readPeriod(db, actor, prop, start, end));
+    .map((prop) => readPeriod(db, actor, prop, start, end, todayOf(now)));
   return { ok: true as const, properties };
 }
 

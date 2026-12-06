@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createDb, type Db } from "@/db/client";
 import { applyMigrations } from "@/db/migrate";
 import { eq } from "drizzle-orm";
-import { note as noteTable, user } from "@/db/schema";
+import { note as noteTable, reservation as reservationTable, user } from "@/db/schema";
+import * as pricing from "@/lib/pricing/service";
 import type { Role } from "@/lib/access/policies";
 import * as s from "./service";
 
@@ -330,5 +331,52 @@ describe("resumo da nova reserva", () => {
   it("recusa datas inválidas e quem não pode lançar reservas", () => {
     expect(preview("2026-12-27", "2026-12-22").ok).toBe(false);
     expect(preview("2026-12-22", "2026-12-27", staff).ok).toBe(false);
+  });
+});
+
+describe("preço com regras por dia da semana", () => {
+  const today = new Date("2026-12-06T15:00:00Z"); // domingo 6/12 em São Paulo
+  const weekendRule = (over: Partial<pricing.RuleInput> = {}) =>
+    ok(pricing.createPriceRule(db, owner, houseId, { weekdays: [5, 6], kind: "percent", value: 10, effectiveFrom: "2026-12-06", ...over }, today));
+
+  it("a reserva sem valor digitado sugere cada noite com a regra: sexta e sábado +10%", () => {
+    weekendRule();
+    // entrada quinta 10, saída domingo 13: quinta 30000 + sexta 33000 + sábado 33000
+    const { id } = ok(s.createReservation(db, owner, reservation(houseId, "2026-12-10", "2026-12-13"), today));
+    expect(db.select().from(reservationTable).where(eq(reservationTable.id, id)).get()?.grossAmountCents).toBe(96000);
+  });
+
+  it("o Ajuste de preço da data vence a regra", () => {
+    weekendRule();
+    ok(s.createAdjustment(db, owner, { propertyId: houseId, firstNight: "2026-12-12", lastNight: "2026-12-12", priceCents: 55000, minimumStay: null }));
+    const { preview } = ok(s.previewReservation(db, owner, { propertyId: houseId, checkIn: "2026-12-11", checkOut: "2026-12-13" }, today));
+    expect(preview.suggestion?.totalCents).toBe(33000 + 55000);
+  });
+
+  it("uma mudança agendada só vale para reservas lançadas a partir da data", () => {
+    const rule = weekendRule();
+    ok(pricing.changePriceRule(db, owner, rule.id, { weekdays: [5, 6], kind: "percent", value: 20, effectiveFrom: "2026-12-20" }, today));
+    const range = { propertyId: houseId, checkIn: "2026-12-25", checkOut: "2026-12-27" }; // sexta e sábado, depois da vigência
+    // lançada hoje: ainda usa +10%, mesmo para uma noite depois de 20/12
+    expect(ok(s.previewReservation(db, owner, range, today)).preview.suggestion?.totalCents).toBe(2 * 33000);
+    // lançada em 21/12: usa +20%
+    expect(ok(s.previewReservation(db, owner, range, new Date("2026-12-21T15:00:00Z"))).preview.suggestion?.totalCents).toBe(2 * 36000);
+  });
+
+  it("o calendário mostra o preço de uma reserva lançada hoje e não destaca a noite da regra", () => {
+    weekendRule();
+    const { days } = ok(s.monthCalendar(db, owner, houseId, { year: 2026, month: 12 }, today));
+    const friday = days.find((d) => d.date === "2026-12-11")!;
+    const monday = days.find((d) => d.date === "2026-12-14")!;
+    expect(friday.priceCents).toBe(33000);
+    expect(friday.withAdjustment).toBe(false);
+    expect(monday.priceCents).toBe(30000);
+  });
+
+  it("Equipe não recebe preço nenhum, nem o da regra", () => {
+    weekendRule();
+    ok(s.setStaffProperties(db, owner, staff.id, [houseId]));
+    const { properties } = s.periodCalendar(db, staff, [houseId], "2026-12-10", "2026-12-14", today);
+    expect(properties[0].days.every((d) => d.priceCents === undefined)).toBe(true);
   });
 });

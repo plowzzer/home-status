@@ -1,4 +1,5 @@
 import { dateInMonth, daysInMonth, type DateString, type Month } from "./dates";
+import type { ActiveRule } from "./price-rules";
 import { nightAdjustment, nightPrice, type Adjustment } from "./prices";
 
 type Range = { id: number; checkIn: DateString; checkOut: DateString };
@@ -18,6 +19,8 @@ export type CalendarDay = {
 export type PropertyData = {
   basePrice: number;
   adjustments: Adjustment[];
+  /** Regras de preço por dia da semana vigentes na data de consulta. */
+  rules?: ActiveRule[];
   reservations: (Range & { cancelled: boolean })[];
   blocks: Range[];
 };
@@ -46,7 +49,7 @@ export function buildDays(dates: DateString[], data: PropertyData, withValues: b
     };
     if (withValues) {
       const adjustment = nightAdjustment(date, data.adjustments);
-      day.priceCents = nightPrice(date, data.basePrice, data.adjustments);
+      day.priceCents = nightPrice(date, data.basePrice, data.adjustments, data.rules ?? []);
       day.withAdjustment = adjustment !== null;
       day.minimumStay = adjustment?.minimumStay ?? null;
     }
