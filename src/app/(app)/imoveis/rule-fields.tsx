@@ -20,7 +20,7 @@ export type RuleDefaults = { weekdays: number[]; kind: RuleKind; value: string }
  * Campos de uma Regra de preço: dias da semana (checkboxes), preço fixo ou porcentagem, valor e "a partir de".
  * A prévia usa o Preço-base e mostra o valor da noite, como "R$ 172,38 para sextas e sábados".
  */
-export function RuleFields({ basePriceCents, today, defaults, dateLabel = "A partir de" }: { basePriceCents: number; today: string; defaults?: RuleDefaults; dateLabel?: string }) {
+export function RuleFields({ basePriceCents, today, defaults }: { basePriceCents: number; today: string; defaults?: RuleDefaults }) {
   const [days, setDays] = useState<number[]>(defaults?.weekdays ?? [5, 6]);
   const [kind, setKind] = useState<RuleKind>(defaults?.kind ?? "percent");
   const [value, setValue] = useState(defaults?.value ?? "");
@@ -91,7 +91,7 @@ export function RuleFields({ basePriceCents, today, defaults, dateLabel = "A par
         </p>
       ) : null}
 
-      <Field label={dateLabel} hint="Hoje ou depois. Vale para as reservas lançadas a partir desse dia.">
+      <Field label="A partir de" hint="Hoje ou depois. Vale para as reservas lançadas a partir desse dia.">
         <TextInput name="from" type="date" min={today} defaultValue={today} required />
       </Field>
     </>

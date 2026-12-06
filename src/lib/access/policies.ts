@@ -15,7 +15,7 @@ export const POLICIES = {
   calendar: ["rw", "rw", "r"],
   reservation: ["rw", "rw", "r"], // datas, canal, hóspedes, estado
   reservation_amounts: ["rw", "rw", ""], // Valor bruto e saldo da reserva
-  prices: ["rw", "rw", ""], // Preço-base e Ajustes de preço
+  prices: ["rw", "rw", ""], // Preço-base, Regras de preço e Ajustes de preço
   property: ["rw", "r", "r"], // cadastro do Imóvel (Equipe só nos liberados, ver escopo abaixo)
   customer_name: ["rw", "rw", "r"], // nome do hóspede, para a operação do dia
   customer: ["rw", "rw", ""], // contato, documento e observações

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Ban, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
 import { getDb } from "@/db/client";
+import { todayOf } from "@/lib/calendar/service";
 import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
 import { CopyButton } from "@/app/access/copy-button";
@@ -15,7 +16,7 @@ import { requireAccess } from "@/lib/access/session";
 import { customerOptions } from "@/lib/customers/service";
 import { getReservationDetail } from "@/lib/reservations/service";
 import { CANCELLERS, CANCELLER_LABEL } from "@/lib/domain/cancellation";
-import { formatDateBr, nightsBetween, todayIn } from "@/lib/domain/dates";
+import { formatDateBr, nightsBetween } from "@/lib/domain/dates";
 import { formatCurrency } from "@/lib/domain/money";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
@@ -39,7 +40,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
   const result = getReservationDetail(db, u, Number(id));
   if (!result.ok) notFound();
   const r = result.reservation;
-  const today = todayIn(process.env.TZ ?? "America/Sao_Paulo");
+  const today = todayOf(new Date());
   const canLink = can(role, "reservation", "write") && can(role, "customer", "read");
   const options = canLink ? customerOptions(db, u) : [];
   const nights = nightsBetween(r.checkIn, r.checkOut);

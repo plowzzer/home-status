@@ -15,7 +15,7 @@ export function nightAdjustment(date: DateString, adjustments: Adjustment[]): Ad
 
 /**
  * O preço de uma noite: o Ajuste de preço da data vence por inteiro; sem ele, a Regra de preço do dia da semana
- * em que a noite começa; sem ela, o Preço-base. `rules` são as regras vigentes na data do lançamento.
+ * em que a noite começa; sem ela, o Preço-base. `rules` são as regras vigentes no dia em que a reserva é lançada.
  */
 export function nightPrice(date: DateString, basePrice: number, adjustments: Adjustment[], rules: ActiveRule[] = []): number {
   const adjustment = nightAdjustment(date, adjustments);

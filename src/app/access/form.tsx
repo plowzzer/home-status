@@ -27,13 +27,14 @@ export function Form({
   }, [state, closeDrawer]);
   // Enviar por onSubmit, e não por `action`, evita que o React limpe o formulário depois de cada envio: num erro,
   // o que a pessoa marcou e digitou continua na tela (e o que o navegador envia continua igual ao que ela vê).
+  // `method="post"` cobre o envio antes de o JavaScript carregar: sem ele o navegador faria um GET e a senha iria na URL.
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     startTransition(() => send(data));
   }
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form method="post" onSubmit={onSubmit} className="flex flex-col gap-4">
       {children}
       {state?.error ? (
         <p role="alert" className="text-destructive flex items-start gap-2 text-sm font-semibold">

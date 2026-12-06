@@ -6,7 +6,7 @@ import { parseCurrency } from "@/lib/domain/money";
 import { requireUser } from "@/lib/access/session";
 import * as service from "@/lib/calendar/service";
 import * as pricing from "@/lib/pricing/service";
-import { parseRuleValue, type RuleKind } from "@/lib/domain/price-rules";
+import { parseRuleValue, parseWeekdayValues, type RuleKind } from "@/lib/domain/price-rules";
 import type { FormState } from "@/app/access/state";
 
 const text = (d: FormData, field: string) => String(d.get(field) ?? "").trim();
@@ -129,7 +129,7 @@ function parseRule(d: FormData): pricing.RuleInput | string {
   const kind: RuleKind = text(d, "kind") === "fixed" ? "fixed" : "percent";
   const value = parseRuleValue(kind, text(d, "value"));
   if (value === null) return kind === "percent" ? "Informe uma porcentagem inteira, como 10 ou -5." : "Informe o preço no formato 1.234,56.";
-  return { weekdays: d.getAll("weekday").map((w) => Number(w)), kind, value, effectiveFrom: text(d, "from") };
+  return { weekdays: parseWeekdayValues(d.getAll("weekday").map(String)), kind, value, effectiveFrom: text(d, "from") };
 }
 
 export async function createPriceRuleAction(propertyId: number, _: FormState, d: FormData): Promise<FormState> {

@@ -25,6 +25,8 @@ export type ActiveRule = { ruleId: number; weekdays: number[]; kind: RuleKind; v
 
 export const MIN_PERCENT = -90;
 export const MAX_PERCENT = 500;
+/** Preço fixo máximo por noite: R$ 1.000.000,00. Evita valores absurdos (ou fora do inteiro seguro) no banco. */
+export const MAX_FIXED_CENTS = 100_000_000;
 
 const SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const FULL = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
@@ -37,10 +39,18 @@ export function ruleNightPrice(rule: Pick<ActiveRule, "kind" | "value">, basePri
 
 export function validateRuleValue(kind: RuleKind, value: number): string | null {
   if (!Number.isInteger(value)) return kind === "percent" ? "Informe uma porcentagem inteira, como 10 ou -5." : "Informe um preço válido.";
-  if (kind === "fixed") return value > 0 ? null : "Informe um preço maior que zero.";
+  if (kind === "fixed") {
+    if (value <= 0) return "Informe um preço maior que zero.";
+    return value > MAX_FIXED_CENTS ? `O preço fixo não pode passar de ${formatCurrency(MAX_FIXED_CENTS)}.` : null;
+  }
   if (value === 0) return "Uma porcentagem de zero não muda nada: informe um valor diferente de zero.";
   if (value < MIN_PERCENT || value > MAX_PERCENT) return `A porcentagem precisa ficar entre ${MIN_PERCENT}% e +${MAX_PERCENT}%.`;
   return null;
+}
+
+/** Os dias da semana (0 = domingo … 6 = sábado) vindos de um formulário; vazio e lixo são ignorados. */
+export function parseWeekdayValues(values: string[]): number[] {
+  return values.map((v) => v.trim()).filter((v) => /^[0-6]$/.test(v)).map(Number);
 }
 
 /** "10", "+10%", "-5 %" → número inteiro; qualquer outra coisa → null. */
@@ -55,6 +65,16 @@ export function endDate(versions: RuleVersion[]): DateString | null {
   return ends.length === 0 ? null : ends.reduce((a, b) => (a < b ? a : b));
 }
 
+/** A versão (não de remoção) mais recente com vigência até `asOf`; no mesmo dia, a de maior id. */
+export function latestVersion(versions: RuleVersion[], asOf: DateString): RuleVersion | null {
+  let latest: RuleVersion | null = null;
+  for (const v of versions) {
+    if (v.ended || v.effectiveFrom > asOf) continue;
+    if (!latest || v.effectiveFrom > latest.effectiveFrom || (v.effectiveFrom === latest.effectiveFrom && v.id > latest.id)) latest = v;
+  }
+  return latest;
+}
+
 /**
  * As regras vigentes numa data: de cada regra vale a versão mais recente com vigência até ali. Depois do dia em
  * que a regra é removida ela não volta, mesmo que haja uma mudança agendada para depois.
@@ -66,11 +86,7 @@ export function activeRules(versions: RuleVersion[], asOf: DateString): ActiveRu
   for (const [ruleId, own] of byRule) {
     const end = endDate(own);
     if (end !== null && end <= asOf) continue;
-    let latest: RuleVersion | null = null;
-    for (const v of own) {
-      if (v.ended || v.effectiveFrom > asOf) continue;
-      if (!latest || v.effectiveFrom > latest.effectiveFrom || (v.effectiveFrom === latest.effectiveFrom && v.id > latest.id)) latest = v;
-    }
+    const latest = latestVersion(own, asOf);
     if (latest) active.push({ ruleId, weekdays: latest.weekdays, kind: latest.kind, value: latest.value });
   }
   return active;

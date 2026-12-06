@@ -4,10 +4,10 @@ import { ArrowRight, CalendarDays, DoorClosed, DoorOpen, Moon, Repeat, TriangleA
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
-import { listChannels, listProperties } from "@/lib/calendar/service";
+import { listChannels, listProperties, todayOf } from "@/lib/calendar/service";
 import { weekAgenda } from "@/lib/dashboard/service";
 import { customerOptions } from "@/lib/customers/service";
-import { formatPeriod, addDays, todayIn } from "@/lib/domain/dates";
+import { formatPeriod, addDays } from "@/lib/domain/dates";
 import { dayLabel, joinList, weekdayName, type Week } from "@/lib/domain/week";
 import { NewReservation } from "./reservas/new-reservation";
 import { Agenda } from "./agenda";
@@ -44,7 +44,7 @@ async function Content() {
   const u = await requireAccess("dashboard");
   const role = u.role as Role;
   const db = getDb();
-  const today = todayIn(process.env.TZ ?? "America/Sao_Paulo");
+  const today = todayOf(new Date());
   const result = weekAgenda(db, u, today);
   if (!result.ok) return <p>{result.message}</p>;
   const { week } = result;

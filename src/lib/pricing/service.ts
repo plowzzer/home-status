@@ -8,14 +8,13 @@ import {
   activeRules,
   endDate,
   findWeekdayConflict,
+  latestVersion,
   validateRuleValue,
   weekdaysToMask,
   type RuleKind,
   type RuleVersion,
 } from "@/lib/domain/price-rules";
 import { ruleVersions } from "./rules";
-
-export { rulesInEffect } from "./rules";
 
 // Regras de preço de um Imóvel: criar, alterar e remover são sempre "a partir de" uma data (hoje ou depois),
 // e cada mudança é uma versão nova. Dono e Gestor mexem (permissão de preços); Equipe nunca vê.
@@ -115,7 +114,7 @@ export function endPriceRule(db: Db, actor: Actor, ruleId: number, effectiveFrom
   const end = endDate(rule.versions);
   if (end !== null) return invalid(`Essa regra já deixa de valer em ${formatDateBr(end)}.`);
   // A versão que termina leva os dias e o valor da que valia, só para não deixar campos vazios.
-  const last = [...rule.versions].filter((v) => !v.ended).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id).pop()!;
+  const last = latestVersion(rule.versions, "9999-12-31")!;
   const r = addVersion(db, ruleId, rule.propertyId, { effectiveFrom, ended: true, weekdays: last.weekdays, kind: last.kind, value: last.value }, now);
   return r.ok ? { ok: true } : r;
 }
@@ -130,7 +129,7 @@ export function listPriceRules(db: Db, actor: Actor, propertyId: number, now = n
   const rules: PriceRuleView[] = [];
   for (const [id, versions] of byRule) {
     const current = activeRules(versions, today)[0];
-    const currentVersion = current ? versions.filter((v) => v.effectiveFrom <= today).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id).pop()! : null;
+    const currentVersion = current ? latestVersion(versions, today) : null;
     const end = endDate(versions);
     // Mudanças agendadas para depois da remoção nunca vão valer: não aparecem.
     const scheduled = versions.filter((v) => v.effectiveFrom > today && (end === null || v.effectiveFrom < end || (v.ended && v.effectiveFrom === end))).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id);

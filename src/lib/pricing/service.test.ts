@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { newScenario, ok, type Scenario } from "@/lib/testing/helpers";
+import { rulesInEffect } from "./rules";
 import * as s from "./service";
 
 let c: Scenario;
@@ -9,8 +10,11 @@ const later = new Date("2027-01-10T15:00:00Z");
 const input = (over: Partial<s.RuleInput> = {}): s.RuleInput => ({ weekdays: [5, 6], kind: "percent", value: 10, effectiveFrom: "2026-12-06", ...over });
 
 beforeEach(() => {
+  vi.stubEnv("TZ", "America/Sao_Paulo"); // `todayOf` lê o fuso do ambiente
   c = newScenario();
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("criar regra", () => {
   it("Dono e Gestor criam; Equipe não", () => {
@@ -103,7 +107,7 @@ describe("alterar e remover", () => {
     ok(s.endPriceRule(c.db, c.owner, id, "2026-12-10", now));
     const [rule] = ok(s.listPriceRules(c.db, c.owner, c.houseId, now)).rules;
     expect(rule.scheduled).toMatchObject([{ effectiveFrom: "2026-12-10", ended: true }]);
-    expect(s.rulesInEffect(c.db, c.houseId, "2026-12-20")).toEqual([]);
+    expect(rulesInEffect(c.db, c.houseId, "2026-12-20")).toEqual([]);
   });
 
   it("não altera uma regra para depois do dia em que ela deixa de valer, nem remove duas vezes", () => {
@@ -142,8 +146,8 @@ describe("regras vigentes para o preço", () => {
   it("devolve só as vigentes na data", () => {
     const { id } = ok(s.createPriceRule(c.db, c.owner, c.houseId, input(), now));
     ok(s.changePriceRule(c.db, c.owner, id, input({ value: 15, effectiveFrom: "2026-12-20" }), now));
-    expect(s.rulesInEffect(c.db, c.houseId, "2026-12-19").map((r) => r.value)).toEqual([10]);
-    expect(s.rulesInEffect(c.db, c.houseId, "2026-12-20").map((r) => r.value)).toEqual([15]);
-    expect(s.rulesInEffect(c.db, c.apartmentId, "2026-12-20")).toEqual([]);
+    expect(rulesInEffect(c.db, c.houseId, "2026-12-19").map((r) => r.value)).toEqual([10]);
+    expect(rulesInEffect(c.db, c.houseId, "2026-12-20").map((r) => r.value)).toEqual([15]);
+    expect(rulesInEffect(c.db, c.apartmentId, "2026-12-20")).toEqual([]);
   });
 });

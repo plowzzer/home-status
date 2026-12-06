@@ -12,7 +12,7 @@ import { rulesInEffect } from "@/lib/pricing/rules";
 
 export type Actor = { id: number; role: Role };
 
-/** O dia de hoje no fuso do app: a data de lançamento, que decide qual versão das Regras de preço vale. */
+/** O dia de hoje no fuso do app: o dia em que a reserva é lançada, que decide qual versão das Regras de preço vale. */
 export const todayOf = (now: Date): DateString => todayIn(process.env.TZ ?? "America/Sao_Paulo", now);
 
 export type Failure = {

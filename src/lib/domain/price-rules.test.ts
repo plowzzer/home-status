@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, describeRule, endDate, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
+import { activeRules, describeRule, endDate, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, parseWeekdayValues, ruleNightPrice, validateRuleValue, MAX_FIXED_CENTS, weekdaysToMask, type RuleVersion } from "./price-rules";
 
 const SAT = 6;
 const FRI = 5;
@@ -32,7 +32,22 @@ describe("ruleNightPrice", () => {
   });
 });
 
+describe("parseWeekdayValues", () => {
+  it("lê os dias marcados e ignora vazio e lixo, em vez de virar domingo", () => {
+    expect(parseWeekdayValues(["5", "6"])).toEqual([5, 6]);
+    expect(parseWeekdayValues(["", "  ", "x", "7", "-1", "2.5", "0"])).toEqual([0]);
+    expect(parseWeekdayValues([])).toEqual([]);
+  });
+});
+
 describe("validateRuleValue", () => {
+  it("recusa preço fixo acima do limite", () => {
+    expect(validateRuleValue("fixed", MAX_FIXED_CENTS)).toBeNull();
+    const message = "O preço fixo não pode passar de R$ 1.000.000,00.";
+    expect(validateRuleValue("fixed", MAX_FIXED_CENTS + 1)?.replace(/\u00a0/g, " ")).toBe(message);
+    expect(validateRuleValue("fixed", 1e22)?.replace(/\u00a0/g, " ")).toBe(message);
+  });
+
   it("aceita porcentagem inteira de -90 a 500, menos zero", () => {
     expect(validateRuleValue("percent", 10)).toBeNull();
     expect(validateRuleValue("percent", -90)).toBeNull();
@@ -123,9 +138,9 @@ describe("findWeekdayConflict", () => {
     expect(findWeekdayConflict([weekend()], version(1, "2026-12-20", [FRI, SAT, SUN], "percent", 12))).toBeNull();
   });
 
-  it("recusa quando o conflito só aparece numa mudança agendada mais adiante", () => {
+  it("recusa quando alargar a regra bate numa regra de outro dia agendada para depois", () => {
     const sundayLater = version(2, "2027-02-01", [SUN], "percent", -5);
-    // hoje o sábado está livre de regra 2, mas a regra 1 passa a incluir domingo em 2027-01-01, antes de a regra 2 começar: ok
+    // a regra 2 pega o domingo a partir de 2027-02-01; alargar a regra 1 para incluir domingo em 2027-03-01 colide com ela
     const widen = version(1, "2027-03-01", [FRI, SAT, SUN], "percent", 10);
     expect(findWeekdayConflict([weekend(), sundayLater], widen)).toBe("Domingo já tem uma regra.");
   });

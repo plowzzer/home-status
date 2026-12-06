@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDb, type Db } from "@/db/client";
 import { applyMigrations } from "@/db/migrate";
 import { eq } from "drizzle-orm";
@@ -37,6 +37,7 @@ const reservation = (propertyId: number, checkIn: string, checkOut: string, extr
 const CANCELLATION = { cancelledBy: "guest", date: "2026-12-01", retainedAmountCents: 0 };
 
 beforeEach(() => {
+  vi.stubEnv("TZ", "America/Sao_Paulo"); // `todayOf` lê o fuso do ambiente
   db = createDb(":memory:");
   applyMigrations(db);
   owner = newUser("owner", "dono@x.com");
@@ -45,6 +46,8 @@ beforeEach(() => {
   houseId = ok(s.createProperty(db, owner, { name: "Casa da Praia", checkinTime: "15:00", checkoutTime: "11:00", basePriceCents: 30000 })).id;
   apartmentId = ok(s.createProperty(db, owner, { name: "Apartamento", checkinTime: "14:00", checkoutTime: "10:00", basePriceCents: 20000 })).id;
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("imóveis e quem os vê", () => {
   it("só o Dono cadastra imóvel", () => {
