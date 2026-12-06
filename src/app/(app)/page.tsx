@@ -1,8 +1,23 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import { ArrowRight, CalendarDays, DoorClosed, DoorOpen, Moon, Repeat, TriangleAlert } from "lucide-react";
+import { getDb } from "@/db/client";
+import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
+import { listChannels, listProperties } from "@/lib/calendar/service";
+import { weekAgenda } from "@/lib/dashboard/service";
+import { customerOptions } from "@/lib/customers/service";
+import { formatPeriod, addDays, todayIn } from "@/lib/domain/dates";
+import { dayLabel, joinList, weekdayName, type Week } from "@/lib/domain/week";
+import { NewReservation } from "./reservas/new-reservation";
+import { Agenda, channelClass } from "./agenda";
+import { BLOCK_STYLE } from "./calendario/board";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
+
+const card = "bg-card rounded-2xl border p-5 shadow-sm";
+const pill = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-5 text-sm font-semibold whitespace-nowrap bg-card hover:bg-secondary";
 
 export default function Dashboard() {
   return (
@@ -12,14 +27,209 @@ export default function Dashboard() {
   );
 }
 
+function Counter({ icon, tone, label, value, note }: { icon: React.ReactNode; tone: string; label: string; value: string; note: string }) {
+  return (
+    <div className={`${card} flex flex-1 basis-48 flex-col gap-0.5`}>
+      <span className="text-muted-foreground flex items-center gap-2.5 text-[13px] font-semibold">
+        <span className={`inline-flex size-9 flex-none items-center justify-center rounded-xl ${tone}`}>{icon}</span>
+        {label}
+      </span>
+      <span className="mt-2.5 text-3xl font-extrabold tracking-tight">{value}</span>
+      <span className="text-muted-foreground text-[13px]">{note}</span>
+    </div>
+  );
+}
+
 async function Content() {
   const u = await requireAccess("dashboard");
+  const role = u.role as Role;
+  const db = getDb();
+  const today = todayIn(process.env.TZ ?? "America/Sao_Paulo");
+  const result = weekAgenda(db, u, today);
+  if (!result.ok) return <p>{result.message}</p>;
+  const { week } = result;
+
+  const properties = listProperties(db, u);
+  const canReserve = can(role, "reservation", "write");
+  const channels = canReserve ? listChannels(db) : [];
+
+  const { counters } = week;
+  const todayRow = week.days[0].date === today && today < week.start ? week.days[0] : null;
+  const todayArrival = todayRow?.events.some((e) => e.kind === "arrival") ?? false;
+  const percent = counters.availableNights === 0 ? 0 : Math.round((counters.occupiedNights / counters.availableNights) * 100);
+  const incomplete = week.incompleteArrivals;
+  const missingBoth = incomplete.some((r) => r.missing.customer) && incomplete.some((r) => r.missing.amount);
+  const missingWhat = incomplete.some((r) => r.missing.customer) ? (missingBoth ? "cliente e valor bruto" : "cliente") : "valor bruto";
+
   return (
-    <div className="flex max-w-xl flex-col gap-3">
-      <h1 className="text-2xl font-extrabold tracking-tight">Olá, {u.name.split(" ")[0]}</h1>
-      <p className="text-muted-foreground">
-        O acesso por login está pronto. Imóveis, calendário e reservas chegam nas próximas fases.
-      </p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-3xl font-extrabold tracking-tight">Esta semana</h1>
+          <p className="text-muted-foreground">
+            {formatPeriod(week.start, addDays(week.end, -1))} · hoje é {weekdayName(today)}, {Number(today.slice(8))}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/calendario" className={pill}>
+            <CalendarDays aria-hidden className="size-4" /> Ver calendário
+          </Link>
+          {canReserve ? (
+            <NewReservation
+              properties={properties}
+              channels={channels}
+              customers={can(role, "customer", "read") ? customerOptions(db, u) : []}
+              canSeeAmounts={can(role, "reservation_amounts", "read")}
+              canPickCustomer={can(role, "customer", "read")}
+              canCreateCustomer={can(role, "customer", "write")}
+              canAddNote={can(role, "note", "write")}
+            />
+          ) : null}
+        </div>
+      </div>
+
+      {properties.length === 0 ? (
+        <p className="text-muted-foreground max-w-xl">
+          {can(role, "property", "write") ? (
+            <>
+              Cadastre um imóvel em <Link className="text-primary font-semibold underline" href="/imoveis">Imóveis e preços</Link> para ver a semana.
+            </>
+          ) : (
+            "Nenhum imóvel liberado para você ainda. Peça ao Dono."
+          )}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-4">
+            <Counter
+              icon={<DoorOpen aria-hidden className="size-[18px]" />}
+              tone="bg-[#e6f0fc] text-[#0f4a96]"
+              label="Chegadas"
+              value={String(counters.arrivals)}
+              note={todayArrival ? "sem contar a chegada de hoje" : "na semana"}
+            />
+            <Counter
+              icon={<DoorClosed aria-hidden className="size-[18px]" />}
+              tone="bg-[#fff0e8] text-[#b4400a]"
+              label="Saídas"
+              value={String(counters.departures)}
+              note={counters.departureDates.length === 0 ? "nenhuma na semana" : joinList(counters.departureDates.map(weekdayName))}
+            />
+            <Counter
+              icon={<Moon aria-hidden className="size-[18px]" />}
+              tone="bg-[#e3f4ea] text-[#14573a]"
+              label="Noites ocupadas"
+              value={`${counters.occupiedNights} de ${counters.availableNights}`}
+              note={`${percent}%; bloqueios não contam`}
+            />
+            <Counter
+              icon={<Repeat aria-hidden className="size-[18px]" />}
+              tone="bg-[#fff0e8] text-[#b4400a]"
+              label="Viradas no mesmo dia"
+              value={String(counters.turnovers.length)}
+              note={counters.turnovers.length === 0 ? "nenhuma na semana" : joinList(counters.turnovers.map((t) => `${dayLabel(t.date)}, ${t.propertyName}`))}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-start gap-6">
+            <section className={`${card} min-w-0 flex-[3_1_28rem]`} aria-labelledby="agenda">
+              <h2 id="agenda" className="flex items-center gap-2.5 text-[17px] font-bold">
+                <span className="inline-flex size-8 flex-none items-center justify-center rounded-[10px] bg-[#e6f0fc] text-[#0f4a96]">
+                  <CalendarDays aria-hidden className="size-4" />
+                </span>
+                Agenda da semana
+              </h2>
+              <p className="text-muted-foreground mt-1 mb-4 text-sm">Chegadas, saídas e bloqueios, com o horário padrão de cada imóvel.</p>
+              <Agenda days={week.days} today={today} />
+            </section>
+
+            {can(role, "customer", "read") ? (
+              <section className={`${card} min-w-0 flex-[2_1_20rem]`} aria-labelledby="resolver">
+                <h2 id="resolver" className="flex items-center gap-2.5 text-[17px] font-bold">
+                  <span className="inline-flex size-8 flex-none items-center justify-center rounded-[10px] bg-[#fff0e8] text-[#b4400a]">
+                    <TriangleAlert aria-hidden className="size-4" />
+                  </span>
+                  Para resolver
+                </h2>
+                {incomplete.length === 0 ? (
+                  <p className="text-muted-foreground mt-3 text-sm">Nada pendente nas chegadas da semana.</p>
+                ) : (
+                  <ul className="mt-3 flex flex-col gap-2">
+                    <li>
+                      <Link
+                        href={`/reservas/${incomplete[0].reservationId}`}
+                        className="hover:bg-secondary flex items-center gap-3 rounded-2xl border p-3 text-sm"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <b className="block">
+                            {incomplete.length} {incomplete.length === 1 ? "reserva incompleta chega" : "reservas incompletas chegam"} {incomplete.length === 1 ? "" : "a partir de "}
+                            {dayLabel(incomplete[0].date)}
+                          </b>
+                          <span className="text-muted-foreground">Faltam {missingWhat} antes da chegada</span>
+                        </span>
+                        <ArrowRight aria-hidden className="text-muted-foreground size-4 flex-none" />
+                      </Link>
+                    </li>
+                  </ul>
+                )}
+              </section>
+            ) : null}
+          </div>
+
+          <section className={card} aria-labelledby="imoveis">
+            <h2 id="imoveis" className="text-[17px] font-bold">
+              Imóveis na semana
+            </h2>
+            <p className="text-muted-foreground mt-1 mb-4 text-sm">Uma casa por noite, de {dayLabel(week.start)} a {dayLabel(addDays(week.end, -1))}.</p>
+            <div className="overflow-x-auto">
+              <div className="grid min-w-[30rem] grid-cols-[7rem_repeat(7,minmax(0,1fr))] gap-1">
+                <span />
+                {week.rows[0].cells.map(({ date }) => (
+                  <span key={date} className="text-muted-foreground pb-1 text-center text-xs font-semibold">
+                    {Number(date.slice(8))}
+                  </span>
+                ))}
+                {week.rows.map((row) => (
+                  <WeekRow key={row.property.id} row={row} />
+                ))}
+              </div>
+            </div>
+            <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              <span className="inline-flex items-center gap-1.5"><i className="bg-card inline-block size-3 rounded border" /> Livre</span>
+              {["Airbnb", "Booking", "Direto"].map((c) => (
+                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${channelClass(c)}`} /> {c}</span>
+              ))}
+              <span className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${BLOCK_STYLE}`} /> Bloqueio</span>
+              <span className="inline-flex items-center gap-1.5"><i className="inline-block size-3 rounded border border-dashed border-[#b4400a]" /> Incompleta</span>
+              <span className="flex-1" />
+              <Link href="/calendario" className="text-primary inline-flex items-center gap-1 text-sm font-semibold">
+                Abrir o calendário <ArrowRight aria-hidden className="size-4" />
+              </Link>
+            </div>
+          </section>
+        </>
+      )}
     </div>
+  );
+}
+
+function WeekRow({ row }: { row: Week["rows"][number] }) {
+  return (
+    <>
+      <span className="flex items-center truncate pr-2 text-sm font-semibold">{row.property.name}</span>
+      {row.cells.map(({ date, cell }) => {
+        const base = "block h-9 rounded-lg border";
+        if (cell.type === "free") return <span key={date} className={`${base} bg-card`} />;
+        if (cell.type === "block") return <span key={date} title="Bloqueio" className={`${base} ${BLOCK_STYLE}`} />;
+        return (
+          <Link
+            key={date}
+            href={`/reservas/${cell.reservationId}`}
+            title={`${cell.channel}${cell.incomplete ? " · incompleta" : ""}`}
+            className={`${base} ${channelClass(cell.channel)} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
+          />
+        );
+      })}
+    </>
   );
 }

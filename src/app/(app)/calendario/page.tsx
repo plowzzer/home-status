@@ -6,7 +6,7 @@ import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
 import { listChannels, listProperties, periodCalendar } from "@/lib/calendar/service";
 import { customerOptions } from "@/lib/customers/service";
-import { addDays, daysInMonth, dateInMonth, isDate, monthOfDate, parseMonth, formatMonth, shiftMonth, todayIn, type DateString, type Month } from "@/lib/domain/dates";
+import { addDays, daysInMonth, dateInMonth, formatPeriod, isDate, MONTH_NAMES, monthOfDate, parseMonth, formatMonth, shiftMonth, todayIn, type DateString, type Month } from "@/lib/domain/dates";
 import { NewReservation } from "../reservas/new-reservation";
 import { FortnightBoard, Legend, MonthBoard, weekStartOf } from "./board";
 import { BlockDrawer, BlockList } from "./panels";
@@ -14,7 +14,6 @@ import { BlockDrawer, BlockList } from "./panels";
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
 
-const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const pill = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-5 text-sm font-semibold whitespace-nowrap";
 const pillOutline = `${pill} bg-card hover:bg-secondary`;
 
@@ -35,13 +34,6 @@ function href(p: Partial<Params> & Pick<Params, "view" | "from" | "month" | "sel
   else q.set("month", formatMonth(p.month));
   if (p.selected !== "all") q.set("imoveis", p.selected.join(","));
   return `/calendario?${q}`;
-}
-
-function rangeLabel(start: DateString, end: DateString): string {
-  const [, sm, sd] = start.split("-").map(Number);
-  const [ey, em, ed] = end.split("-").map(Number);
-  const sameMonth = sm === em;
-  return `${sd}${sameMonth ? "" : ` de ${MONTH_NAMES[sm - 1]}`} a ${ed} de ${MONTH_NAMES[em - 1]} de ${ey}`;
 }
 
 async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchParams">) {
@@ -105,7 +97,7 @@ async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchP
   const previous = view === "quinzena" ? href({ ...base, view, from: addDays(from, -14) }) : href({ ...base, view, month: shiftMonth(month, -1) });
   const next = view === "quinzena" ? href({ ...base, view, from: addDays(from, 14) }) : href({ ...base, view, month: shiftMonth(month, 1) });
   const current = view === "quinzena" ? href({ ...base, view, from: addDays(today, -1) }) : href({ ...base, view, month: monthOfDate(today) });
-  const label = view === "quinzena" ? rangeLabel(start, addDays(end, -1)) : `${MONTH_NAMES[month.month - 1]} de ${month.year}`;
+  const label = view === "quinzena" ? formatPeriod(start, addDays(end, -1)) : `${MONTH_NAMES[month.month - 1]} de ${month.year}`;
 
   const toggle = (id: number): number[] | "all" => {
     const now = selected === "all" ? properties.map((i) => i.id) : selected;

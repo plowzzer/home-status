@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDateBr, weekday, daysInMonth, isDate, todayIn, listNights, parseMonth, nightsBetween, addDays } from "./dates";
+import { formatDateBr, weekday, daysInMonth, isDate, todayIn, listNights, parseMonth, nightsBetween, addDays, formatPeriod } from "./dates";
 
 describe("ehData", () => {
   it("aceita só datas reais no formato AAAA-MM-DD", () => {
@@ -57,5 +57,12 @@ describe("hojeEm", () => {
 describe("dataBr", () => {
   it("troca para dd/mm/aaaa", () => {
     expect(formatDateBr("2026-12-06")).toBe("06/12/2026");
+  });
+});
+
+describe("formatPeriod", () => {
+  it("escreve o período por extenso, repetindo o mês só quando ele muda", () => {
+    expect(formatPeriod("2026-12-07", "2026-12-13")).toBe("7 a 13 de dezembro de 2026");
+    expect(formatPeriod("2026-12-28", "2027-01-03")).toBe("28 de dezembro a 3 de janeiro de 2027");
   });
 });

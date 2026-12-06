@@ -11,13 +11,13 @@ import type { MonthBlock, MonthReservation, VisibleProperty } from "@/lib/calend
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const BAR_HEIGHT = 34;
 
-const CHANNEL_STYLE: Record<string, string> = {
+export const CHANNEL_STYLE: Record<string, string> = {
   Airbnb: "bg-[#fde4dc] text-[#8a2d12] border-[#f0b9a8]",
   Booking: "bg-[#dbe7fb] text-[#1d3f87] border-[#a9c0ec]",
   Direto: "bg-[#d9efe3] text-[#14573a] border-[#a6d3bb]",
 };
-const OTHER_CHANNEL = "bg-[#e6f0fc] text-[#0f4a96] border-[#a9c0ec]";
-const BLOCK_STYLE = "text-[#394152] border-[#b5bccb] bg-[repeating-linear-gradient(135deg,#e9edf3,#e9edf3_6px,#f1f3f7_6px,#f1f3f7_12px)]";
+export const OTHER_CHANNEL = "bg-[#e6f0fc] text-[#0f4a96] border-[#a9c0ec]";
+export const BLOCK_STYLE = "text-[#394152] border-[#b5bccb] bg-[repeating-linear-gradient(135deg,#e9edf3,#e9edf3_6px,#f1f3f7_6px,#f1f3f7_12px)]";
 
 export type Bar = { key: string; label: string; title: string; style: string; href?: string };
 

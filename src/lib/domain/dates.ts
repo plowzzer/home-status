@@ -78,3 +78,12 @@ export function dateInMonth({ year, month }: Month, day: number): DateString {
 export function todayIn(timezone: string, now = new Date()): DateString {
   return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
+
+export const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/** "7 a 13 de dezembro de 2026"; se mudar de mês, "28 de dezembro a 3 de janeiro de 2027". Os dois extremos entram. */
+export function formatPeriod(first: DateString, last: DateString): string {
+  const [, fm, fd] = first.split("-").map(Number);
+  const [ly, lm, ld] = last.split("-").map(Number);
+  return `${fd}${fm === lm ? "" : ` de ${MONTH_NAMES[fm - 1]}`} a ${ld} de ${MONTH_NAMES[lm - 1]} de ${ly}`;
+}
