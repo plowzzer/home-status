@@ -43,11 +43,11 @@ export function PriceRules({ propertyId, basePriceCents, today, rules }: { prope
             return (
               <li key={r.id} className="flex flex-col gap-1 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1">
+                  <span className="min-w-[14rem] flex-1">
                     {r.current ? (
                       <>
                         <b>{describeRule(r.current)}</b>
-                        <span className="text-muted-foreground"> · {formatCurrency(ruleNightPrice(r.current, basePriceCents))} a noite</span>
+                        {r.current.kind === "percent" ? <span className="text-muted-foreground"> · {formatCurrency(ruleNightPrice(r.current, basePriceCents))} a noite</span> : null}
                       </>
                     ) : (
                       <span className="text-muted-foreground">Ainda não vale</span>
@@ -71,7 +71,7 @@ export function PriceRules({ propertyId, basePriceCents, today, rules }: { prope
                     <CalendarClock aria-hidden className="size-4 shrink-0" />
                     {v.ended
                       ? `Deixa de valer em ${formatDateBr(v.effectiveFrom)}`
-                      : `A partir de ${formatDateBr(v.effectiveFrom)}: ${describeDays(v.weekdays)} · ${describeValue(v)}`}
+                      : `A partir de ${formatDateBr(v.effectiveFrom)}: ${describeDays(v.weekdays)} · ${describeValue(v)}${v.kind === "percent" ? ` · ${formatCurrency(ruleNightPrice(v, basePriceCents))} a noite` : ""}`}
                   </p>
                 ))}
               </li>

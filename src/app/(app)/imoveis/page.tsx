@@ -136,7 +136,7 @@ async function Content() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-3xl font-extrabold tracking-tight">Imóveis e preços</h1>
-          <p className="text-muted-foreground">Cadastro, preço-base, regras por dia da semana e ajustes por data de cada imóvel.</p>
+          <p className="text-muted-foreground">{withPrice ? "Cadastro, preço-base, regras por dia da semana e ajustes por data de cada imóvel." : "Cadastro e horários de cada imóvel."}</p>
         </div>
         {canEdit ? (
           <FormDrawer trigger={<><Plus aria-hidden /> Novo imóvel</>} title="Novo imóvel" description="Horários padrão e preço-base da noite.">
