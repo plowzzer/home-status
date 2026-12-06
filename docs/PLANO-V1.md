@@ -54,6 +54,8 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Pronto quando:** uma conta Equipe de teste não consegue ver valores nem por URL direta nem pela API.
 
+**Conferido na Fase 1:** login, primeiro acesso, convite por link, recuperação de senha e gestão de usuários funcionando; conta Equipe recebe 403 em `/api/financeiro` e "não encontrado" em `/financeiro` e `/usuarios`. Pendente para a Fase 2: a lista de **Imóveis** liberados por Equipe (só faz sentido quando o imóvel existir). Decisões: senha com scrypt (sem dependência), sessão guardada no banco com o hash do token, bloqueio de 15 min após 5 falhas por e-mail, convite vale 7 dias e recuperação 1 hora, e só existe um Dono (os convites criam Gestor ou Equipe).
+
 ## Fase 2 — Imóveis, calendário e Reservas (núcleo)
 
 **Entrega:** o calendário que você pediu, com preços, bloqueios e reservas manuais.
