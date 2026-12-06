@@ -14,6 +14,8 @@ export function NewReservation({
   channels,
   customers,
   currentProperty,
+  initialCustomer,
+  variant,
   canSeeAmounts,
   canPickCustomer,
   canCreateCustomer,
@@ -23,20 +25,23 @@ export function NewReservation({
   channels: { id: number; name: string }[];
   customers: CustomerOption[];
   currentProperty?: number;
+  /** Cliente já escolhido ao abrir (a partir da ficha do cliente). */
+  initialCustomer?: number;
+  variant?: "default" | "outline";
   canSeeAmounts: boolean;
   canPickCustomer: boolean;
   canCreateCustomer: boolean;
   canAddNote: boolean;
 }) {
   return (
-    <FormDrawer trigger={<><Plus aria-hidden /> Nova reserva</>} title="Nova reserva" description="Datas, canal e, se quiser, o cliente.">
+    <FormDrawer trigger={<><Plus aria-hidden /> Nova reserva</>} title="Nova reserva" variant={variant} description="Datas, canal e, se quiser, o cliente.">
       <Form action={createReservationAction} buttonLabel="Lançar reserva">
         <ReservationFields
           properties={properties}
           channels={channels}
           currentProperty={currentProperty}
           canSeeAmounts={canSeeAmounts}
-          customerSlot={canPickCustomer ? <CustomerPicker options={customers} allowNew={canCreateCustomer} /> : null}
+          customerSlot={canPickCustomer ? <CustomerPicker options={customers} initial={initialCustomer ?? null} allowNew={canCreateCustomer} /> : null}
           noteSlot={
             canAddNote ? (
               <Field label="Anotação (opcional)">

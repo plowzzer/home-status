@@ -173,3 +173,24 @@ describe("ficha com histórico", () => {
     expect(ok(s.listCustomers(c.db, c.owner)).customers[0].reservations).toBe(2);
   });
 });
+
+describe("estadias e canal mais usado", () => {
+  it("conta só as estadias não canceladas e acha o canal mais usado, na lista e na ficha", () => {
+    const id = ok(s.createCustomer(c.db, c.owner, dataCustomer("Maria"))).id;
+    const stay = (checkIn: string, checkOut: string, channelId: number) =>
+      ok(cal.createReservation(c.db, c.owner, { ...baseReservation(c.houseId, checkIn, checkOut, { customerId: id }), channelId })).id;
+    stay("2026-10-01", "2026-10-03", 3);
+    stay("2026-11-01", "2026-11-03", 1);
+    stay("2026-12-01", "2026-12-03", 1);
+    const cancelled = stay("2026-12-10", "2026-12-12", 3);
+    ok(cal.registerCancellation(c.db, c.owner, cancelled, { cancelledBy: "guest", date: "2026-12-02", retainedAmountCents: 0 }));
+    const item = ok(s.listCustomers(c.db, c.owner)).customers[0];
+    expect(item).toMatchObject({ reservations: 4, stays: 3, topChannel: cal.listChannels(c.db).find((x) => x.id === 1)!.name });
+    expect(ok(s.customerProfile(c.db, c.owner, id)).topChannel).toBe(item.topChannel);
+  });
+
+  it("cliente sem estadias não tem canal", () => {
+    ok(s.createCustomer(c.db, c.owner, dataCustomer("Maria")));
+    expect(ok(s.listCustomers(c.db, c.owner)).customers[0]).toMatchObject({ stays: 0, topChannel: null });
+  });
+});

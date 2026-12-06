@@ -3,6 +3,7 @@ import type { Db } from "@/db/client";
 import { channel, customer, property, reservation } from "@/db/schema";
 import { can } from "@/lib/access/policies";
 import { visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
+import { mostUsedChannel } from "@/lib/domain/customer-stats";
 import { matchesName } from "@/lib/domain/search";
 import type { DateString } from "@/lib/domain/dates";
 import type { Canceller } from "@/lib/domain/cancellation";
@@ -57,14 +58,29 @@ export function updateCustomer(db: Db, actor: Actor, id: number, d: CustomerData
   return { ok: true };
 }
 
-export type CustomerListItem = Customer & { reservations: number };
+export type CustomerListItem = Customer & {
+  /** Todas as reservas, inclusive as canceladas. */
+  reservations: number;
+  /** Estadias: reservas que não foram canceladas. */
+  stays: number;
+  topChannel: string | null;
+};
 
 /** Lista com busca por nome (sem acento, qualquer ordem das palavras). */
 export function listCustomers(db: Db, actor: Actor, search = ""): { ok: true; customers: CustomerListItem[] } | Failure {
   if (!can(actor.role, "customer", "read")) return noPermission;
   const count = new Map<number, number>();
-  for (const r of db.select({ customerId: reservation.customerId }).from(reservation).all()) {
-    if (r.customerId !== null) count.set(r.customerId, (count.get(r.customerId) ?? 0) + 1);
+  const channelsByCustomer = new Map<number, string[]>(); // das estadias, da mais recente para a mais antiga
+  const rows = db
+    .select({ customerId: reservation.customerId, state: reservation.state, channel: channel.name })
+    .from(reservation)
+    .innerJoin(channel, eq(channel.id, reservation.channelId))
+    .orderBy(desc(reservation.checkIn))
+    .all();
+  for (const r of rows) {
+    if (r.customerId === null) continue;
+    count.set(r.customerId, (count.get(r.customerId) ?? 0) + 1);
+    if (r.state !== "cancelled") channelsByCustomer.set(r.customerId, [...(channelsByCustomer.get(r.customerId) ?? []), r.channel]);
   }
   const customers = db
     .select()
@@ -80,6 +96,8 @@ export function listCustomers(db: Db, actor: Actor, search = ""): { ok: true; cu
       remarks: c.remarks,
       doNotAcceptAgain: c.doNotAcceptAgain,
       reservations: count.get(c.id) ?? 0,
+      stays: channelsByCustomer.get(c.id)?.length ?? 0,
+      topChannel: mostUsedChannel(channelsByCustomer.get(c.id) ?? []),
     }));
   return { ok: true, customers };
 }
@@ -108,7 +126,7 @@ export type CustomerReservation = {
 };
 
 /** Ficha do cliente com o histórico de reservas, só nos imóveis que o usuário pode ver. */
-export function customerProfile(db: Db, actor: Actor, id: number): ({ ok: true; customer: Customer; reservations: CustomerReservation[] }) | Failure {
+export function customerProfile(db: Db, actor: Actor, id: number): ({ ok: true; customer: Customer; reservations: CustomerReservation[]; topChannel: string | null }) | Failure {
   if (!can(actor.role, "customer", "read")) return noPermission;
   const c = db.select().from(customer).where(eq(customer.id, id)).get();
   if (!c) return notFound("Cliente");
@@ -135,6 +153,7 @@ export function customerProfile(db: Db, actor: Actor, id: number): ({ ok: true; 
     ok: true,
     customer: { id: c.id, name: c.name, contact: c.contact, document: c.document, remarks: c.remarks, doNotAcceptAgain: c.doNotAcceptAgain },
     reservations,
+    topChannel: mostUsedChannel(reservations.filter((r) => !r.cancelled).map((r) => r.channel)),
   };
 }
 
