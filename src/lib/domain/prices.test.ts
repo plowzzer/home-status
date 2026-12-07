@@ -41,3 +41,31 @@ describe("estadiaMinimaNaEntrada", () => {
     expect(minimumStayAtCheckIn("2026-12-26", [christmas, weekend])).toBeNull(); // o mais recente não exige mínimo
   });
 });
+
+describe("preço da noite com regras por dia da semana", () => {
+  const weekendRule = { ruleId: 1, weekdays: [5, 6], kind: "percent" as const, value: 10 };
+  const sundayRule = { ruleId: 2, weekdays: [0], kind: "fixed" as const, value: 25000 };
+
+  it("a regra vale para a noite que começa naquele dia da semana", () => {
+    // 2026-12-11 é sexta, 12 sábado, 13 domingo, 14 segunda
+    expect(nightPrice("2026-12-11", base, [], [weekendRule])).toBe(33000);
+    expect(nightPrice("2026-12-12", base, [], [weekendRule])).toBe(33000);
+    expect(nightPrice("2026-12-13", base, [], [weekendRule, sundayRule])).toBe(25000);
+    expect(nightPrice("2026-12-14", base, [], [weekendRule])).toBe(30000);
+  });
+
+  it("o Ajuste de preço da data vence a regra por inteiro, sem aplicar a porcentagem em cima", () => {
+    const onSaturday: Adjustment = { id: 3, start: "2026-12-12", end: "2026-12-13", priceCents: 55000, minimumStay: null };
+    expect(nightPrice("2026-12-12", base, [onSaturday], [weekendRule])).toBe(55000);
+  });
+
+  it("o valor sugerido soma cada noite no seu preço", () => {
+    // entrada quinta 10, saída domingo 13: quinta 30000 + sexta 33000 + sábado 33000
+    expect(suggestedAmount("2026-12-10", "2026-12-13", base, [], [weekendRule])).toBe(30000 + 33000 + 33000);
+  });
+
+  it("sem regras nada muda", () => {
+    expect(nightPrice("2026-12-12", base, [], [])).toBe(30000);
+    expect(suggestedAmount("2026-12-10", "2026-12-13", base, [])).toBe(90000);
+  });
+});

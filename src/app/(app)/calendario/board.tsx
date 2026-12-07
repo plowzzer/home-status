@@ -2,7 +2,7 @@ import Link from "next/link";
 import { addDays, weekday, type DateString } from "@/lib/domain/dates";
 import { placeSegments, type Placed, type Segment } from "@/lib/domain/lanes";
 import { BLOCK_STYLE, CHANNEL_STYLE, OTHER_CHANNEL } from "@/components/channel-style";
-import { formatCurrency } from "@/lib/domain/money";
+import { formatCurrency, formatCurrencyShort } from "@/lib/domain/money";
 import type { CalendarDay } from "@/lib/domain/calendar";
 import type { MonthBlock, MonthReservation, VisibleProperty } from "@/lib/calendar/service";
 
@@ -87,11 +87,11 @@ function DayHead({ date, today }: { date: DateString; today: DateString }) {
 function PriceCell({ day, column, row }: { day: CalendarDay; column: number; row: number }) {
   return (
     <div
-      className={`flex items-center justify-center text-xs ${day.withAdjustment ? "text-primary font-bold underline decoration-2 underline-offset-[3px]" : "text-muted-foreground"}`}
+      className={`flex items-center justify-center text-[11px] tracking-tight whitespace-nowrap ${day.withAdjustment ? "text-primary font-bold underline decoration-2 underline-offset-[3px]" : "text-muted-foreground"}`}
       style={{ gridColumn: column, gridRow: row }}
       title={day.minimumStay ? `Estadia mínima de ${day.minimumStay} noites` : undefined}
     >
-      {day.priceCents !== undefined ? `R$ ${Math.round(day.priceCents / 100)}` : null}
+      {day.priceCents !== undefined ? formatCurrencyShort(day.priceCents) : null}
     </div>
   );
 }
@@ -186,12 +186,12 @@ export function MonthBoard({
               return (
                 <div
                   key={d}
-                  className={`flex items-start justify-between gap-1 border-l px-2 py-1.5 text-[13px] first:border-l-0 ${outside ? "bg-[#f1f3f7] text-[#6a7385]" : weekend ? "bg-[#eceff5]" : ""}`}
+                  className={`flex min-w-0 items-start justify-between gap-1 border-l px-1.5 py-1.5 text-[13px] first:border-l-0 ${outside ? "bg-[#f1f3f7] text-[#6a7385]" : weekend ? "bg-[#eceff5]" : ""}`}
                   style={{ gridColumn: i + 1, gridRow: `1 / span ${lanes + 1}` }}
                 >
                   <span className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 font-semibold ${d === today ? "bg-primary text-primary-foreground" : ""}`}>{Number(d.slice(8))}</span>
                   {day?.priceCents !== undefined && !outside ? (
-                    <span className={`text-xs ${day.withAdjustment ? "text-primary font-bold underline decoration-2 underline-offset-[3px]" : "text-muted-foreground"}`}>R$ {Math.round(day.priceCents / 100)}</span>
+                    <span className={`text-[11px] tracking-tight whitespace-nowrap ${day.withAdjustment ? "text-primary font-bold underline decoration-2 underline-offset-[3px]" : "text-muted-foreground"}`}>{formatCurrencyShort(day.priceCents)}</span>
                   ) : null}
                 </div>
               );

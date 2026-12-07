@@ -1,4 +1,5 @@
-import { listNights, type DateString } from "./dates";
+import { listNights, weekday, type DateString } from "./dates";
+import { ruleNightPrice, type ActiveRule } from "./price-rules";
 
 /** Vale para as noites de [inicio, fim). */
 export type Adjustment = { id: number; start: DateString; end: DateString; priceCents: number; minimumStay: number | null };
@@ -12,12 +13,19 @@ export function nightAdjustment(date: DateString, adjustments: Adjustment[]): Ad
   return winner;
 }
 
-export function nightPrice(date: DateString, basePrice: number, adjustments: Adjustment[]): number {
-  return nightAdjustment(date, adjustments)?.priceCents ?? basePrice;
+/**
+ * O preço de uma noite: o Ajuste de preço da data vence por inteiro; sem ele, a Regra de preço do dia da semana
+ * em que a noite começa; sem ela, o Preço-base. `rules` são as regras vigentes no dia em que a reserva é lançada.
+ */
+export function nightPrice(date: DateString, basePrice: number, adjustments: Adjustment[], rules: ActiveRule[] = []): number {
+  const adjustment = nightAdjustment(date, adjustments);
+  if (adjustment) return adjustment.priceCents;
+  const rule = rules.find((r) => r.weekdays.includes(weekday(date)));
+  return rule ? ruleNightPrice(rule, basePrice) : basePrice;
 }
 
-export function suggestedAmount(checkIn: DateString, checkOut: DateString, basePrice: number, adjustments: Adjustment[]): number {
-  return listNights(checkIn, checkOut).reduce((total, n) => total + nightPrice(n, basePrice, adjustments), 0);
+export function suggestedAmount(checkIn: DateString, checkOut: DateString, basePrice: number, adjustments: Adjustment[], rules: ActiveRule[] = []): number {
+  return listNights(checkIn, checkOut).reduce((total, n) => total + nightPrice(n, basePrice, adjustments, rules), 0);
 }
 
 export function minimumStayAtCheckIn(checkIn: DateString, adjustments: Adjustment[]): number | null {

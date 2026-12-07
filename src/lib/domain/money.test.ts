@@ -30,6 +30,7 @@ describe("formatarReais", () => {
 describe("formatarReaisCurto", () => {
   it("arredonda para reais inteiros", () => {
     expect(formatCurrencyShort(30000).replace(/\s/g, " ")).toBe("R$ 300");
-    expect(formatCurrencyShort(123456).replace(/\s/g, " ")).toBe("R$ 1.235");
+    expect(formatCurrencyShort(123400).replace(/\s/g, " ")).toBe("R$ 1.234");
+    expect(formatCurrencyShort(22050).replace(/\s/g, " ")).toBe("R$ 220,50");
   });
 });

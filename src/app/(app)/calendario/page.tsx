@@ -4,9 +4,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
-import { listChannels, listProperties, periodCalendar } from "@/lib/calendar/service";
+import { listChannels, listProperties, periodCalendar, todayOf } from "@/lib/calendar/service";
 import { customerOptions } from "@/lib/customers/service";
-import { addDays, daysInMonth, dateInMonth, formatPeriod, isDate, MONTH_NAMES, monthOfDate, parseMonth, formatMonth, shiftMonth, todayIn, type DateString, type Month } from "@/lib/domain/dates";
+import { addDays, daysInMonth, dateInMonth, formatPeriod, isDate, MONTH_NAMES, monthOfDate, parseMonth, formatMonth, shiftMonth, type DateString, type Month } from "@/lib/domain/dates";
 import { NewReservation } from "../reservas/new-reservation";
 import { FortnightBoard, Legend, MonthBoard, weekStartOf } from "./board";
 import { BlockDrawer, BlockList } from "./panels";
@@ -43,7 +43,7 @@ async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchP
   const sp = await searchParams;
   const param = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : undefined);
 
-  const today = todayIn(process.env.TZ ?? "America/Sao_Paulo");
+  const today = todayOf(new Date());
   const view: View = param("view") === "mes" ? "mes" : "quinzena";
   const fromParam = param("from");
   const from: DateString = fromParam && isDate(fromParam) ? fromParam : addDays(today, -1);

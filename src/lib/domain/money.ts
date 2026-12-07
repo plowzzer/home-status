@@ -13,7 +13,8 @@ export function formatCurrency(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-/** Sem centavos, para caber numa célula do calendário. */
+/** Sem centavos, para caber numa célula do calendário; com centavos só quando o valor não é redondo (R$ 220,50 não vira R$ 221). */
 export function formatCurrencyShort(cents: number): string {
+  if (cents % 100 !== 0) return formatCurrency(cents);
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 }
