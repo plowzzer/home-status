@@ -188,6 +188,14 @@ describe("ajustes de preço", () => {
     expect(s.createAdjustment(db, owner, { ...base, minimumStay: 0 })).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  it("recusa preço da noite acima de R$ 1.000.000,00", () => {
+    const base = { propertyId: houseId, firstNight: "2026-12-20", lastNight: "2026-12-31", minimumStay: null };
+    expect(s.createAdjustment(db, owner, { ...base, priceCents: 100_000_000 }).ok).toBe(true);
+    const r = s.createAdjustment(db, owner, { ...base, priceCents: 100_000_001 });
+    expect(r).toMatchObject({ ok: false, reason: "invalid" });
+    expect(!r.ok && r.message.replace(/\u00a0/g, " ")).toBe("O preço da noite não pode passar de R$ 1.000.000,00.");
+  });
+
   it("remover o ajuste volta ao preço-base", () => {
     const a = ok(s.createAdjustment(db, owner, { propertyId: houseId, firstNight: "2026-12-20", lastNight: "2026-12-31", priceCents: 55000, minimumStay: null }));
     expect(ok(s.monthCalendar(db, owner, houseId, { year: 2026, month: 12 })).days[19].priceCents).toBe(55000);

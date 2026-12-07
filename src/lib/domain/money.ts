@@ -9,6 +9,14 @@ export function parseCurrency(text: string): number | null {
   return Number(currency) * 100 + Number(cents.padEnd(2, "0"));
 }
 
+/** Preço máximo de uma noite: R$ 1.000.000,00. Evita valores absurdos (ou fora do inteiro seguro) no banco. */
+export const MAX_NIGHT_PRICE_CENTS = 100_000_000;
+
+/** O valor como se digita num campo de formulário: "1234,56", sem "R$" nem separador de milhar. */
+export function centsToField(cents: number): string {
+  return (cents / 100).toFixed(2).replace(".", ",");
+}
+
 export function formatCurrency(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }

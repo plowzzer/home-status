@@ -6,6 +6,7 @@ import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
 import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, todayIn, type DateString, type Month } from "@/lib/domain/dates";
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
+import { formatCurrency, MAX_NIGHT_PRICE_CENTS } from "@/lib/domain/money";
 import { minimumStayAtCheckIn, nightPrice, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
 import { summarizePrices } from "@/lib/domain/reservation-summary";
 import { rulesInEffect } from "@/lib/pricing/rules";
@@ -369,6 +370,7 @@ export function createAdjustment(
   const range = periodRange(d);
   if (typeof range === "string") return invalid(range);
   if (!Number.isInteger(d.priceCents) || d.priceCents <= 0) return invalid("Informe um preço maior que zero.");
+  if (d.priceCents > MAX_NIGHT_PRICE_CENTS) return invalid(`O preço da noite não pode passar de ${formatCurrency(MAX_NIGHT_PRICE_CENTS)}.`);
   if (d.minimumStay !== null && (!Number.isInteger(d.minimumStay) || d.minimumStay < 1 || d.minimumStay > 365)) return invalid("A estadia mínima precisa ser de 1 noite ou mais.");
   const a = db
     .insert(priceAdjustment)

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { activeRules, describeRule, endDate, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, parseWeekdayValues, ruleNightPrice, validateRuleValue, MAX_FIXED_CENTS, weekdaysToMask, type RuleVersion } from "./price-rules";
+import { MAX_NIGHT_PRICE_CENTS } from "./money";
+import { activeRules, describeRule, endDate, parseRuleValue, previewRuleText, findWeekdayConflict, maskToWeekdays, parsePercent, parseWeekdayValues, ruleNightPrice, validateRuleValue, weekdaysToMask, type RuleVersion } from "./price-rules";
 
 const SAT = 6;
 const FRI = 5;
@@ -42,9 +43,9 @@ describe("parseWeekdayValues", () => {
 
 describe("validateRuleValue", () => {
   it("recusa preço fixo acima do limite", () => {
-    expect(validateRuleValue("fixed", MAX_FIXED_CENTS)).toBeNull();
+    expect(validateRuleValue("fixed", MAX_NIGHT_PRICE_CENTS)).toBeNull();
     const message = "O preço fixo não pode passar de R$ 1.000.000,00.";
-    expect(validateRuleValue("fixed", MAX_FIXED_CENTS + 1)?.replace(/\u00a0/g, " ")).toBe(message);
+    expect(validateRuleValue("fixed", MAX_NIGHT_PRICE_CENTS + 1)?.replace(/\u00a0/g, " ")).toBe(message);
     expect(validateRuleValue("fixed", 1e22)?.replace(/\u00a0/g, " ")).toBe(message);
   });
 

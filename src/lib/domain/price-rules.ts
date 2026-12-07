@@ -1,5 +1,6 @@
-import type { DateString } from "./dates";
-import { formatCurrency, parseCurrency } from "./money";
+import { WEEKDAY_NAMES, WEEKDAY_PLURALS, WEEKDAY_SHORT, type DateString } from "./dates";
+import { formatCurrency, MAX_NIGHT_PRICE_CENTS, parseCurrency } from "./money";
+import { joinList } from "./text";
 
 // Regra de preço: o valor da noite para certos dias da semana, em preço fixo ou porcentagem sobre o Preço-base.
 // Muda por versão ("a partir de" uma data). Módulo puro: o banco e a tela só usam o que sai daqui.
@@ -25,11 +26,6 @@ export type ActiveRule = { ruleId: number; weekdays: number[]; kind: RuleKind; v
 
 export const MIN_PERCENT = -90;
 export const MAX_PERCENT = 500;
-/** Preço fixo máximo por noite: R$ 1.000.000,00. Evita valores absurdos (ou fora do inteiro seguro) no banco. */
-export const MAX_FIXED_CENTS = 100_000_000;
-
-const SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-const FULL = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 /** Preço da noite dada por uma regra; a porcentagem incide sobre o Preço-base, ao centavo mais próximo, no mínimo 1 centavo. */
 export function ruleNightPrice(rule: Pick<ActiveRule, "kind" | "value">, basePriceCents: number): number {
@@ -41,7 +37,7 @@ export function validateRuleValue(kind: RuleKind, value: number): string | null 
   if (!Number.isInteger(value)) return kind === "percent" ? "Informe uma porcentagem inteira, como 10 ou -5." : "Informe um preço válido.";
   if (kind === "fixed") {
     if (value <= 0) return "Informe um preço maior que zero.";
-    return value > MAX_FIXED_CENTS ? `O preço fixo não pode passar de ${formatCurrency(MAX_FIXED_CENTS)}.` : null;
+    return value > MAX_NIGHT_PRICE_CENTS ? `O preço fixo não pode passar de ${formatCurrency(MAX_NIGHT_PRICE_CENTS)}.` : null;
   }
   if (value === 0) return "Uma porcentagem de zero não muda nada: informe um valor diferente de zero.";
   if (value < MIN_PERCENT || value > MAX_PERCENT) return `A porcentagem precisa ficar entre ${MIN_PERCENT}% e +${MAX_PERCENT}%.`;
@@ -105,7 +101,7 @@ export function findWeekdayConflict(existing: RuleVersion[], candidate: RuleVers
     const taken = new Set<number>();
     for (const rule of activeRules(all, moment)) {
       for (const day of rule.weekdays) {
-        if (taken.has(day)) return `${FULL[day][0].toUpperCase()}${FULL[day].slice(1)} já tem uma regra.`;
+        if (taken.has(day)) return `${WEEKDAY_NAMES[day][0].toUpperCase()}${WEEKDAY_NAMES[day].slice(1)} já tem uma regra.`;
         taken.add(day);
       }
     }
@@ -121,8 +117,7 @@ export function describeRule(rule: Pick<ActiveRule, "weekdays" | "kind" | "value
 export function describeDays(weekdays: number[]): string {
   const days = [...new Set(weekdays)].sort((a, b) => a - b);
   if (days.length === 7) return "todos os dias";
-  const names = days.map((d) => SHORT[d]);
-  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+  return joinList(days.map((d) => WEEKDAY_SHORT[d]));
 }
 
 export function describeValue(rule: Pick<ActiveRule, "kind" | "value">): string {
@@ -144,16 +139,10 @@ export function parseRuleValue(kind: RuleKind, text: string): number | null {
   return kind === "percent" ? parsePercent(text) : parseCurrency(text);
 }
 
-const PLURAL = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
-
 /** "R$ 172,38 para sextas e sábados": a prévia do formulário. Null se ainda não dá para calcular. */
 export function previewRuleText(rule: Pick<ActiveRule, "weekdays" | "kind" | "value">, basePriceCents: number): string | null {
   if (rule.weekdays.length === 0 || basePriceCents <= 0 || validateRuleValue(rule.kind, rule.value) !== null) return null;
   const days = [...new Set(rule.weekdays)].sort((a, b) => a - b);
-  const names = days.length === 7 ? "todos os dias" : joinNames(days.map((d) => PLURAL[d]));
+  const names = days.length === 7 ? "todos os dias" : joinList(days.map((d) => WEEKDAY_PLURALS[d]));
   return `${formatCurrency(ruleNightPrice(rule, basePriceCents))} para ${names}`;
-}
-
-function joinNames(names: string[]): string {
-  return names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
 }

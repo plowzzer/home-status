@@ -2,17 +2,14 @@
 
 import { useState } from "react";
 import { Field, TextInput } from "@/components/ui/field";
+import { MONDAY_FIRST, WEEKDAY_LABELS } from "@/lib/domain/dates";
 import { parseRuleValue, previewRuleText, type RuleKind } from "@/lib/domain/price-rules";
 
-const DAYS = [
-  { value: 1, label: "Seg" },
-  { value: 2, label: "Ter" },
-  { value: 3, label: "Qua" },
-  { value: 4, label: "Qui" },
-  { value: 5, label: "Sex" },
-  { value: 6, label: "Sáb" },
-  { value: 0, label: "Dom" },
-];
+/** Botão que marca uma opção (checkbox ou radio escondido dentro). */
+const chip = (on: boolean) =>
+  `has-[:focus-visible]:ring-ring/40 inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border text-sm font-semibold has-[:focus-visible]:ring-4 ${
+    on ? "border-primary bg-[#e6f0fc] text-[#0f4a96] shadow-[inset_0_0_0_1px_var(--primary)]" : "bg-card"
+  }`;
 
 export type RuleDefaults = { weekdays: number[]; kind: RuleKind; value: string };
 
@@ -32,24 +29,19 @@ export function RuleFields({ basePriceCents, today, defaults }: { basePriceCents
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-semibold">Dias da semana</legend>
         <div className="flex flex-wrap gap-2">
-          {DAYS.map((d) => {
-            const on = days.includes(d.value);
+          {MONDAY_FIRST.map((day) => {
+            const on = days.includes(day);
             return (
-              <label
-                key={d.value}
-                className={`has-[:focus-visible]:ring-ring/40 inline-flex min-h-11 min-w-14 cursor-pointer items-center justify-center rounded-xl border px-3 text-sm font-semibold has-[:focus-visible]:ring-4 ${
-                  on ? "border-primary bg-[#e6f0fc] text-[#0f4a96] shadow-[inset_0_0_0_1px_var(--primary)]" : "bg-card"
-                }`}
-              >
+              <label key={day} className={`${chip(on)} min-w-14 px-3`}>
                 <input
                   type="checkbox"
                   name="weekday"
-                  value={d.value}
+                  value={day}
                   checked={on}
-                  onChange={() => setDays(on ? days.filter((x) => x !== d.value) : [...days, d.value])}
+                  onChange={() => setDays(on ? days.filter((x) => x !== day) : [...days, day])}
                   className="sr-only"
                 />
-                {d.label}
+                {WEEKDAY_LABELS[day]}
               </label>
             );
           })}
@@ -66,12 +58,7 @@ export function RuleFields({ basePriceCents, today, defaults }: { basePriceCents
               ["fixed", "Preço fixo"],
             ] as const
           ).map(([k, label]) => (
-            <label
-              key={k}
-              className={`has-[:focus-visible]:ring-ring/40 inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-5 text-sm font-semibold has-[:focus-visible]:ring-4 ${
-                kind === k ? "border-primary bg-[#e6f0fc] text-[#0f4a96] shadow-[inset_0_0_0_1px_var(--primary)]" : "bg-card"
-              }`}
-            >
+            <label key={k} className={`${chip(kind === k)} px-5`}>
               <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
               {label}
             </label>

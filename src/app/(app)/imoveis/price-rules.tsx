@@ -5,11 +5,9 @@ import { FormDrawer } from "@/components/form-drawer";
 import { Field, TextInput } from "@/components/ui/field";
 import { formatDateBr } from "@/lib/domain/dates";
 import { describeDays, describeRule, describeValue, ruleNightPrice } from "@/lib/domain/price-rules";
-import { formatCurrency } from "@/lib/domain/money";
+import { centsToField, formatCurrency } from "@/lib/domain/money";
 import type { PriceRuleView, RuleVersionView } from "@/lib/pricing/service";
 import { RuleFields, type RuleDefaults } from "./rule-fields";
-
-const centsToField = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 
 function defaultsOf(v: RuleVersionView): RuleDefaults {
   return { weekdays: v.weekdays, kind: v.kind, value: v.kind === "percent" ? String(v.value) : centsToField(v.value) };
