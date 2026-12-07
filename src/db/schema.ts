@@ -236,3 +236,37 @@ export const userProperty = sqliteTable(
   },
   (t) => [uniqueIndex("user_property_unique").on(t.userId, t.propertyId)],
 );
+
+// ---- Financeiro (Fase 4) ----
+
+export const category = sqliteTable(
+  "category",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    // O sentido de um Lançamento vem da categoria, por isso ele não muda depois de criada.
+    direction: text("direction", { enum: ["in", "out"] }).notNull(),
+    // Categorias que as contas conhecem: podem mudar de nome, mas não podem ser removidas.
+    system: text("system", { enum: ["rent", "platform_fee", "refund"] }),
+  },
+  (t) => [uniqueIndex("category_direction_name_unique").on(t.direction, t.name), uniqueIndex("category_system_unique").on(t.system)],
+);
+
+// Lançamento: dinheiro que entrou ou saiu, na data em que isso aconteceu (ADR 0003).
+export const ledgerEntry = sqliteTable(
+  "ledger_entry",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    date: text("date").notNull(), // AAAA-MM-DD
+    amountCents: integer("amount_cents").notNull(), // sempre positivo
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => category.id),
+    // Sem imóvel, o lançamento é "geral". Com reserva, o imóvel é sempre o dela.
+    propertyId: integer("property_id").references(() => property.id),
+    reservationId: integer("reservation_id").references(() => reservation.id),
+    note: text("note").notNull().default(""),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("ledger_entry_date").on(t.date), index("ledger_entry_reservation").on(t.reservationId)],
+);

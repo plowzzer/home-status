@@ -107,6 +107,18 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Pronto quando:** o resultado de um mês fechado que você já conhece bate com o relatório.
 
+**Conferido na Fase 4 (2026-12-07):** livro de **Lançamentos** por mês e imóvel (criar, editar, remover), categorias de entrada e de saída editáveis pelo Dono, "recebi o repasse" e outros lançamentos na tela da **Reserva**, saldo a receber derivado, relatórios por mês, **Imóvel**, **Canal** e categoria (com gráficos) e a tela de canais que a Fase 2 deixou para cá, em Financeiro → Categorias e canais. Conferido no navegador com um banco de rascunho: repasse com taxa fecha em zero, desistência com devolução fecha em zero, e Gestor e Equipe recebem "não encontrado" em `/financeiro` e 403 em `/api/financeiro`. O "pronto quando" (bater com um mês fechado real) ainda depende de você lançar esse mês.
+
+Decisões:
+
+- A **Taxa da plataforma** é sempre o que o canal reteve antes de repassar. Ela soma na receita (bruto = repasse + taxa) e conta como saída, então o resultado é o que de fato entrou e saiu da conta (ADR 0003). Comissão cobrada depois, em fatura, não é tratada.
+- **Devolução ao hóspede** é uma categoria própria: abate a receita (e o bruto do canal), reabre o saldo da reserva e não aparece nas despesas por categoria.
+- Entradas têm categorias próprias, começando com "Aluguel" (a do repasse) e "Outras receitas". Toda entrada ligada à reserva abate o saldo; outras saídas ligadas a ela (limpeza) não.
+- Numa desistência o saldo parte do valor retido, não do **Valor bruto**.
+- Taxa e devolução exigem uma reserva. Com reserva, o imóvel do lançamento é o dela.
+- Categorias do repasse, da taxa e da devolução podem ser renomeadas, não removidas. Categoria ou canal em uso não é removido.
+- O **Gestor** vê só o saldo a receber na reserva, sem lançamentos nem relatórios.
+
 ## Fase 5 — Feed iCal (exportar e importar)
 
 **Entrega:** fim do overbooking entre canais. Ver [ADR 0002](adr/0002-ical-importado-vira-reserva-incompleta.md).

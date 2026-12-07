@@ -18,6 +18,7 @@ import { getReservationDetail } from "@/lib/reservations/service";
 import { CANCELLERS, CANCELLER_LABEL } from "@/lib/domain/cancellation";
 import { formatDateBr, nightsBetween } from "@/lib/domain/dates";
 import { formatCurrency } from "@/lib/domain/money";
+import { Payment } from "./payment";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -140,6 +141,8 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
           </FormDrawer>
         </div>
       ) : null}
+
+      {r.balanceCents !== undefined ? <Payment db={db} actor={u} reservationId={r.id} balanceCents={r.balanceCents} cancelled={r.cancelled} today={today} /> : null}
 
       {r.notes ? (
         <section aria-labelledby="anotacoes" className="flex flex-col gap-3">
