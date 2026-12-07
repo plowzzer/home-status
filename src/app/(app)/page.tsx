@@ -4,6 +4,7 @@ import { ArrowRight, CalendarDays, DoorClosed, DoorOpen, Moon, Repeat, TriangleA
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
+import { channelsUsedBy } from "@/lib/domain/channels";
 import { channelIconsByName, listProperties, reservationChannels, todayOf } from "@/lib/calendar/service";
 import { ChannelIcon } from "@/components/channel-icon";
 import { weekAgenda } from "@/lib/dashboard/service";
@@ -57,7 +58,7 @@ async function Content() {
   const icons = channelIconsByName(db);
   // A legenda mostra os canais que algum destes imóveis usa, mais os que aparecem na semana.
   const inWeek = new Set(week.rows.flatMap((r) => r.cells.flatMap((c) => (c.cell.type === "reservation" ? [c.cell.channel] : []))));
-  const usedByShown = channels.filter((c) => properties.some((p) => !c.offIn.includes(p.id))).map((c) => c.name);
+  const usedByShown = channelsUsedBy(channels, properties.map((p) => p.id)).map((c) => c.name);
   const legend = [...new Set([...usedByShown, ...inWeek])];
 
   const { counters } = week;
@@ -204,7 +205,7 @@ async function Content() {
             <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               <span className="inline-flex items-center gap-1.5"><i className="bg-card inline-block size-3 rounded border" /> Livre</span>
               {legend.map((c) => (
-                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-grid size-5 place-items-center rounded border ${channelClass(c)}`}><ChannelIcon icon={icons[c]} className="size-3" /></i> {c}</span>
+                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-grid size-5 place-items-center rounded border ${channelClass(icons[c])}`}><ChannelIcon icon={icons[c]} className="size-3" /></i> {c}</span>
               ))}
               <span className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${BLOCK_STYLE}`} /> Bloqueio</span>
               <span className="inline-flex items-center gap-1.5"><i className="inline-block size-3 rounded border border-dashed border-[#b4400a]" /> Incompleta</span>
@@ -233,7 +234,7 @@ function WeekRow({ row, icons }: { row: Week["rows"][number]; icons: Record<stri
             key={date}
             href={`/reservas/${cell.reservationId}`}
             title={`${cell.channel}${cell.incomplete ? " · incompleta" : ""}`}
-            className={`${base} grid place-items-center ${channelClass(cell.channel)} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
+            className={`${base} grid place-items-center ${channelClass(icons[cell.channel])} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
           >
             <ChannelIcon icon={icons[cell.channel]} className="size-4" />
             <span className="sr-only">{cell.channel}</span>

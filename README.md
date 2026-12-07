@@ -27,6 +27,6 @@ Um serviço, um volume (`dados`, montado em `/data`, onde fica `app.db`). Se a p
 
 ## Acesso e papéis
 
-No primeiro acesso o app pede para criar a conta do **Dono**. Depois, em **Usuários**, o Dono convida Gestor e Equipe por link (7 dias). Com `SMTP_URL` configurado o convite também vai por e-mail; sem ele, o link aparece na tela para o Dono copiar. Quem esquece a senha pede um link em "Esqueci minha senha" ou o Dono gera um na lista de usuários.
+No primeiro acesso o app pede para criar a conta do **Dono**. Depois, em **Configurações → Usuários**, o Dono convida Gestor e Equipe por link (7 dias). Com `SMTP_URL` configurado o convite também vai por e-mail; sem ele, o link aparece na tela para o Dono copiar. Quem esquece a senha pede um link em "Esqueci minha senha" ou o Dono gera um na lista de usuários.
 
-O que cada **Papel** vê está numa tabela só, em `src/lib/acesso/politicas.ts` (com teste de cada papel × recurso). Recurso novo sem linha nessa tabela fica negado para todos.
+O que cada **Papel** vê está numa tabela só, em `src/lib/access/policies.ts` (com teste de cada papel × recurso). Recurso novo sem linha nessa tabela fica negado para todos.

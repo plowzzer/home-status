@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
+import { channelsUsedBy } from "@/lib/domain/channels";
 import { channelIconsByName, listProperties, periodCalendar, reservationChannels, todayOf } from "@/lib/calendar/service";
 import { customerOptions } from "@/lib/customers/service";
 import { addDays, daysInMonth, dateInMonth, formatPeriod, isDate, MONTH_NAMES, monthOfDate, parseMonth, formatMonth, shiftMonth, type DateString, type Month } from "@/lib/domain/dates";
@@ -100,7 +101,7 @@ async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchP
   // A legenda mostra os canais que algum imóvel exibido usa, mais os das reservas que aparecem.
   const legend = [
     ...new Set([
-      ...channels.filter((c) => shown.some((p) => !c.offIn.includes(p.id))).map((c) => c.name),
+      ...channelsUsedBy(channels, shown.map((p) => p.id)).map((c) => c.name),
       ...rows.flatMap((r) => r.reservations.filter((x) => !x.cancelled).map((x) => x.channel)),
     ]),
   ];

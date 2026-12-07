@@ -5,6 +5,7 @@ import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { previewReservationAction } from "@/app/calendar-actions/actions";
 import { ChannelIcon } from "@/components/channel-icon";
 import { channelClass } from "@/components/channel-style";
+import { channelsUsedBy } from "@/lib/domain/channels";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import type { ReservationChannel, ReservationPreview } from "@/lib/calendar/service";
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
@@ -34,7 +35,7 @@ export function ReservationFields({
   const [property, setProperty] = useState(String(currentProperty ?? properties[0]?.id ?? ""));
   const [picked, setChannel] = useState("");
   // Só os canais do imóvel escolhido; ao trocar de imóvel, um canal que ele não usa dá lugar ao primeiro da lista.
-  const available = channels.filter((c) => !c.offIn.includes(Number(property)));
+  const available = channelsUsedBy(channels, [Number(property)]);
   const channel = available.some((c) => String(c.id) === picked) ? picked : String(available[0]?.id ?? "");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
@@ -90,7 +91,7 @@ export function ReservationFields({
               <label
                 key={c.id}
                 className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-5 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/40 ${
-                  on ? `${channelClass(c.name)} shadow-[inset_0_0_0_1px_var(--primary)]` : "bg-card"
+                  on ? `${channelClass(c.icon)} shadow-[inset_0_0_0_1px_var(--primary)]` : "bg-card"
                 }`}
               >
                 <input type="radio" name="channel" value={c.id} checked={on} onChange={() => setChannel(String(c.id))} className="sr-only" />

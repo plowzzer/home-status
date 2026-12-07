@@ -52,7 +52,7 @@ function EventCard({ event, icons }: { event: AgendaEvent; icons: Record<string,
         </p>
         <p className="text-muted-foreground truncate">{who}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Pill className={channelClass(event.channel)}>
+          <Pill className={channelClass(icons[event.channel])}>
             <ChannelIcon icon={icons[event.channel]} className="size-3" />
             {event.channel}
           </Pill>

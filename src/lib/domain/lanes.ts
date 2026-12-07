@@ -26,6 +26,15 @@ export function dayFraction(time: string): number {
   return (h * 60 + m) / (24 * 60);
 }
 
+/**
+ * As frações de uma estada. O check-out nunca passa do check-in: com um imóvel cadastrado ao contrário,
+ * quem sai e quem entra no mesmo dia ainda ficam na mesma pista.
+ */
+export function stayFractions(checkInTime: string, checkOutTime: string): { startAt: number; endAt: number } {
+  const startAt = dayFraction(checkInTime);
+  return { startAt, endAt: Math.min(dayFraction(checkOutTime), startAt) };
+}
+
 export function placeSegments<T>(segments: Segment<T>[], windowStart: DateString, days: number): Placed<T>[] {
   const inside = segments
     .map((s) => ({ item: s.item, from: nightsBetween(windowStart, s.start) + (s.startAt ?? 0), to: nightsBetween(windowStart, s.end) + (s.endAt ?? 0) }))

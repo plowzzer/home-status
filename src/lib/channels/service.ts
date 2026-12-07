@@ -6,7 +6,7 @@ import { channelsByProperty, invalid, listChannels, noPermission, notFound, type
 import { DEFAULT_CHANNEL_ICON, isChannelIcon } from "@/lib/domain/channel-icons";
 import { stripAccents } from "@/lib/domain/search";
 
-// Cadastro dos Canais. Quem só precisa da lista (formulário de reserva) usa listChannels do calendário.
+// Cadastro dos Canais. O formulário de reserva lê pelo reservationChannels do calendário.
 
 const MAX_NAME_LENGTH = 60;
 
@@ -22,9 +22,10 @@ const isInUse = (db: Db, id: number) => db.select({ id: reservation.id }).from(r
 /** Por que o canal não pode sair de uso, ou null: sobraria um imóvel (ou o app) sem canal nenhum. */
 function neededBy(db: Db, id: number): string | null {
   if (!listChannels(db).some((x) => x.active && x.id !== id)) return "O app precisa de pelo menos um canal ativo.";
-  const properties = db.select({ id: property.id, name: property.name }).from(property).where(eq(property.active, true)).all();
+  // Os inativos também contam: reativado, o imóvel precisa de um canal para receber reserva.
+  const properties = db.select({ id: property.id, name: property.name }).from(property).all();
   const enabled = channelsByProperty(db, properties.map((p) => p.id));
-  const stranded = properties.find((p) => enabled[p.id].every((c) => c === id));
+  const stranded = properties.find((p) => enabled[p.id].length > 0 && enabled[p.id].every((c) => c === id));
   return stranded ? `${stranded.name} ficaria sem canal. Marque outro canal no imóvel antes.` : null;
 }
 

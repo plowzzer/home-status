@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { addDays, MONDAY_FIRST, weekday, WEEKDAY_LABELS, type DateString } from "@/lib/domain/dates";
-import { dayFraction, placeSegments, type Placed, type Segment } from "@/lib/domain/lanes";
+import { stayFractions, placeSegments, type Placed, type Segment } from "@/lib/domain/lanes";
 import { ChannelIcon } from "@/components/channel-icon";
-import { BLOCK_STYLE, CHANNEL_STYLE, OTHER_CHANNEL } from "@/components/channel-style";
+import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
 import { formatCurrency, formatCurrencyShort } from "@/lib/domain/money";
 import type { CalendarDay } from "@/lib/domain/calendar";
 import type { MonthBlock, MonthReservation, VisibleProperty } from "@/lib/calendar/service";
@@ -27,8 +27,7 @@ export type PropertyPeriod = {
  */
 function segments(p: PropertyPeriod, withPropertyName: boolean, icons: Record<string, string>): Segment<Bar>[] {
   const prefix = withPropertyName ? `${p.property.name} · ` : "";
-  const startAt = dayFraction(p.property.defaultCheckinTime);
-  const endAt = dayFraction(p.property.defaultCheckoutTime);
+  const { startAt, endAt } = stayFractions(p.property.defaultCheckinTime, p.property.defaultCheckoutTime);
   const reservations = p.reservations
     .filter((r) => !r.cancelled)
     .map((r): Segment<Bar> => {
@@ -38,7 +37,7 @@ function segments(p: PropertyPeriod, withPropertyName: boolean, icons: Record<st
           key: `r${r.id}`,
           label: prefix + label,
           title: `${prefix}${label} · ${r.channel} · ${r.guests} ${r.guests === 1 ? "hóspede" : "hóspedes"}${r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}`,
-          style: CHANNEL_STYLE[r.channel] ?? OTHER_CHANNEL,
+          style: channelClass(icons[r.channel]),
           href: `/reservas/${r.id}`,
           icon: icons[r.channel],
         },
@@ -230,7 +229,7 @@ export function Legend({ channels, icons, showPrices }: { channels: string[]; ic
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
       {channels.map((c) => (
         <span key={c} className="inline-flex items-center gap-1.5">
-          <span className={`grid size-5 place-items-center rounded border ${CHANNEL_STYLE[c] ?? OTHER_CHANNEL}`}>
+          <span className={`grid size-5 place-items-center rounded border ${channelClass(icons[c])}`}>
             <ChannelIcon icon={icons[c]} className="size-3" />
           </span>
           {c}

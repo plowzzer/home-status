@@ -105,6 +105,26 @@ describe("canais usados no sistema e em cada imóvel", () => {
     expect(s.removeChannel(c.db, c.owner, idOf("Booking"))).toMatchObject({ ok: false, reason: "invalid" });
   });
 
+  it("imóvel inativo também conta: reativado, ele ainda tem canal", () => {
+    ok(cal.updateProperty(c.db, c.owner, c.houseId, { channelIds: [idOf("Booking")] }));
+    ok(cal.updateProperty(c.db, c.owner, c.houseId, { active: false }));
+    expect(s.setChannelActive(c.db, c.owner, idOf("Booking"), false)).toMatchObject({ ok: false, reason: "invalid" });
+    expect(s.removeChannel(c.db, c.owner, idOf("Booking"))).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
+  it("não desativa o último canal ativo do app", () => {
+    ok(s.setChannelActive(c.db, c.owner, idOf("Airbnb"), false));
+    ok(s.setChannelActive(c.db, c.owner, idOf("Booking"), false));
+    expect(s.setChannelActive(c.db, c.owner, idOf("Direto"), false)).toMatchObject({ ok: false, message: "O app precisa de pelo menos um canal ativo." });
+  });
+
+  it("imóvel novo já nasce só com os canais marcados, e precisa de um", () => {
+    const novo = { name: "Chalé", checkinTime: "15:00", checkoutTime: "11:00", basePriceCents: 20000 };
+    expect(cal.createProperty(c.db, c.owner, { ...novo, channelIds: [] })).toMatchObject({ ok: false, reason: "invalid" });
+    const { id } = ok(cal.createProperty(c.db, c.owner, { ...novo, channelIds: [idOf("Direto")] }));
+    expect(enabled(id)).toEqual(["Direto"]);
+  });
+
   it("remove um canal que estava desligado num imóvel", () => {
     ok(cal.updateProperty(c.db, c.owner, c.houseId, { channelIds: [idOf("Airbnb"), idOf("Direto")] }));
     ok(s.removeChannel(c.db, c.owner, idOf("Booking")));

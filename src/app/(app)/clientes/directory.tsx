@@ -119,7 +119,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
               <dt className="text-muted-foreground">Canal mais usado</dt>
               <dd>
                 {detail.topChannel ? (
-                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs leading-5 font-semibold ${channelClass(detail.topChannel)}`}><ChannelIcon icon={icons[detail.topChannel]} className="size-3" />{detail.topChannel}</span>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs leading-5 font-semibold ${channelClass(icons[detail.topChannel])}`}><ChannelIcon icon={icons[detail.topChannel]} className="size-3" />{detail.topChannel}</span>
                 ) : (
                   "—"
                 )}

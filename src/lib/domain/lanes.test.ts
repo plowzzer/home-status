@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayFraction, placeSegments } from "./lanes";
+import { dayFraction, placeSegments, stayFractions } from "./lanes";
 
 const seg = (item: string, start: string, end: string, startAt?: number, endAt?: number) => ({ item, start, end, startAt, endAt });
 
@@ -8,6 +8,19 @@ describe("dayFraction", () => {
     expect(dayFraction("00:00")).toBe(0);
     expect(dayFraction("12:00")).toBe(0.5);
     expect(dayFraction("15:00")).toBe(0.625);
+  });
+});
+
+describe("stayFractions", () => {
+  it("começa no horário do check-in e termina no do check-out", () => {
+    expect(stayFractions("15:00", "12:00")).toEqual({ startAt: 0.625, endAt: 0.5 });
+  });
+
+  it("check-out cadastrado depois do check-in não passa dele, para a virada ficar numa pista só", () => {
+    const { startAt, endAt } = stayFractions("14:00", "16:00");
+    expect(endAt).toBe(startAt);
+    const placed = placeSegments([seg("a", "2026-12-08", "2026-12-12", startAt, endAt), seg("b", "2026-12-12", "2026-12-15", startAt, endAt)], "2026-12-05", 14);
+    expect(placed.map((p) => p.lane)).toEqual([0, 0]);
   });
 });
 
