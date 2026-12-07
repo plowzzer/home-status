@@ -197,7 +197,7 @@ async function Content() {
             </div>
             <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               <span className="inline-flex items-center gap-1.5"><i className="bg-card inline-block size-3 rounded border" /> Livre</span>
-              {["Airbnb", "Booking", "Direto"].map((c) => (
+              {listChannels(db).map(({ name: c }) => (
                 <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${channelClass(c)}`} /> {c}</span>
               ))}
               <span className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${BLOCK_STYLE}`} /> Bloqueio</span>

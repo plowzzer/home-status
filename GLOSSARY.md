@@ -91,8 +91,16 @@ O total da **Reserva** antes da **Taxa da plataforma**.
 _Avoid_: Valor total
 
 **Taxa da plataforma**:
-A saída ligada a uma **Reserva** que representa o que o **Canal** reteve. O repasse líquido entra como outro **Lançamento**.
+A saída ligada a uma **Reserva** que representa o que o **Canal** reteve antes de repassar. O repasse líquido entra como outro **Lançamento**, e o bruto recebido é a soma dos dois.
 _Avoid_: Comissão
+
+**Devolução ao hóspede**:
+A saída ligada a uma **Reserva** com o dinheiro que voltou para o **Cliente**. Abate a receita em vez de contar como despesa.
+_Avoid_: Reembolso, estorno
+
+**Saldo a receber**:
+Quanto falta entrar de uma **Reserva**: o **Valor bruto** (numa **Desistência**, o valor retido) menos as entradas e a **Taxa da plataforma**, mais as devoluções. Negativo quer dizer que veio a mais.
+_Avoid_: Pendência, dívida
 
 ### Acesso
 

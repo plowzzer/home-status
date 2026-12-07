@@ -7,6 +7,7 @@ import type { DateString } from "@/lib/domain/dates";
 import type { Canceller } from "@/lib/domain/cancellation";
 import { fillTemplate, reservationValues } from "@/lib/domain/messages";
 import { listTemplates } from "@/lib/messages/service";
+import { getReservationBalance } from "@/lib/finance/service";
 
 // Tela de uma Reserva: reúne o que cada Papel pode ver. Cada bloco só existe no resultado se o Papel pode lê-lo,
 // então nada sensível (valores, contato, desistência, anotações) chega ao HTML de quem não deve ver.
@@ -28,6 +29,8 @@ export type ReservationDetail = {
   /** Contato, documento, observação e a marca: só quem pode ler clientes. */
   customerDetails?: { contact: string; document: string; remarks: string; doNotAcceptAgain: boolean };
   grossAmountCents?: number;
+  /** Quanto falta receber (negativo: veio a mais). Só para quem vê valores; os lançamentos ficam no Financeiro. */
+  balanceCents?: number;
   cancellation?: { cancelledBy: Canceller | null; date: DateString | null; retainedAmountCents?: number };
   notes?: ReservationNote[];
   /** Modelos do imóvel já preenchidos com os dados desta reserva, prontos para copiar. */
@@ -57,7 +60,11 @@ export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: tr
     guests: r.guests,
     cancelled: r.state === "cancelled",
   };
-  if (withAmount) d.grossAmountCents = r.grossAmountCents;
+  if (withAmount) {
+    d.grossAmountCents = r.grossAmountCents;
+    const balance = getReservationBalance(db, actor, r.id);
+    if (balance.ok) d.balanceCents = balance.balanceCents;
+  }
   if (c && can(actor.role, "customer_name", "read")) d.customer = { id: c.id, name: c.name };
   if (c && can(actor.role, "customer", "read")) {
     d.customerDetails = { contact: c.contact, document: c.document, remarks: c.remarks, doNotAcceptAgain: c.doNotAcceptAgain };
