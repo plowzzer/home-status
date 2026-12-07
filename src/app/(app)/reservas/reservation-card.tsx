@@ -28,7 +28,7 @@ function Stay({ kind, date }: { kind: "arrival" | "departure"; date: DateString 
 export function ReservationCard({ reservation: r, channelIcon, showCustomer }: { reservation: ReservationListItem; channelIcon: string; showCustomer: boolean }) {
   const nights = nightsBetween(r.checkIn, r.checkOut);
   return (
-    <li className="bg-card hover:bg-secondary has-focus-visible:ring-ring/50 relative flex flex-col gap-3 rounded-2xl border p-4 text-sm has-focus-visible:ring-3">
+    <li className="bg-card hover:border-primary has-focus-visible:ring-ring/50 relative flex flex-col gap-3 rounded-2xl border p-4 text-sm has-focus-visible:ring-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-base leading-snug font-extrabold tracking-tight">
