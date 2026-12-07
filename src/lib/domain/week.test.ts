@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWeek, dayLabel, formatHour, joinList, weekStart, type WeekBlock, type WeekProperty, type WeekReservation } from "./week";
+import { buildWeek, dayLabel, formatHour, weekStart, type WeekBlock, type WeekProperty, type WeekReservation } from "./week";
 
 const house: WeekProperty = { id: 1, name: "Casa da Praia", checkInTime: "15:00", checkOutTime: "11:00" };
 const apartment: WeekProperty = { id: 2, name: "Apto Centro", checkInTime: "14:00", checkOutTime: "11:00" };
@@ -24,13 +24,9 @@ describe("weekStart", () => {
 });
 
 describe("textos", () => {
-  it("formata horário e listas", () => {
+  it("formata horário e dia", () => {
     expect(formatHour("16:00")).toBe("16h");
     expect(formatHour("08:30")).toBe("8h30");
-    expect(joinList([])).toBe("");
-    expect(joinList(["segunda"])).toBe("segunda");
-    expect(joinList(["segunda", "quinta"])).toBe("segunda e quinta");
-    expect(joinList(["segunda", "quinta", "sábado"])).toBe("segunda, quinta e sábado");
     expect(dayLabel("2026-12-12")).toBe("sábado 12");
   });
 });

@@ -6,7 +6,6 @@ import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
 
 // Desenho da agenda da semana. O que entra em cada dia vem de domain/week.ts; aqui só se desenha.
 
-
 function Pill({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 text-xs leading-5 font-semibold ${className}`}>{children}</span>;
 }

@@ -40,13 +40,13 @@ export function listNights(checkIn: DateString, checkOut: DateString): DateStrin
 }
 
 // Nomes dos dias da semana, na ordem de weekday() (0 = domingo).
-export const WEEKDAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-export const WEEKDAY_PLURALS = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
-export const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+export const WEEKDAY_NAMES: readonly string[] = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+export const WEEKDAY_PLURALS: readonly string[] = ["domingos", "segundas", "terças", "quartas", "quintas", "sextas", "sábados"];
+export const WEEKDAY_SHORT: readonly string[] = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 /** "Dom", "Seg"…: para cabeçalhos e botões. */
-export const WEEKDAY_LABELS = WEEKDAY_SHORT.map((d) => d[0].toUpperCase() + d.slice(1));
+export const WEEKDAY_LABELS: readonly string[] = WEEKDAY_SHORT.map((d) => d[0].toUpperCase() + d.slice(1));
 /** A semana de segunda a domingo, como aparece nas telas. */
-export const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
+export const MONDAY_FIRST: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 
 /** 0 = domingo. */
 export function weekday(d: DateString): number {

@@ -1,6 +1,6 @@
 import { WEEKDAY_NAMES, WEEKDAY_PLURALS, WEEKDAY_SHORT, type DateString } from "./dates";
 import { formatCurrency, MAX_NIGHT_PRICE_CENTS, parseCurrency } from "./money";
-import { joinList } from "./week";
+import { joinList } from "./text";
 
 // Regra de preço: o valor da noite para certos dias da semana, em preço fixo ou porcentagem sobre o Preço-base.
 // Muda por versão ("a partir de" uma data). Módulo puro: o banco e a tela só usam o que sai daqui.

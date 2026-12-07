@@ -84,12 +84,6 @@ export function formatHour(time: string): string {
   return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
 }
 
-/** ["a", "b", "c"] → "a, b e c" */
-export function joinList(items: string[]): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
-}
-
 const ORDER = { departure: 0, arrival: 1, block: 2 } as const;
 
 export function buildWeek(input: {
