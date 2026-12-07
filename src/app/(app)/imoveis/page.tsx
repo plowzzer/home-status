@@ -7,7 +7,8 @@ import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
 import { createAdjustmentAction, createPropertyAction, removeAdjustmentAction, togglePropertyAction, updatePropertyAction } from "@/app/calendar-actions/actions";
 import { can, type Role } from "@/lib/access/policies";
-import { listAdjustments, listProperties, todayOf, type VisibleProperty } from "@/lib/calendar/service";
+import { listAdjustments, listProperties, reservationChannels, todayOf, type ReservationChannel, type VisibleProperty } from "@/lib/calendar/service";
+import { ChannelIcon } from "@/components/channel-icon";
 import { listPriceRules, type PriceRuleView } from "@/lib/pricing/service";
 import { PriceRules } from "./price-rules";
 import { requireAccess } from "@/lib/access/session";
@@ -26,7 +27,7 @@ export default function Properties() {
   );
 }
 
-function PropertyFields({ i, withPrice }: { i?: VisibleProperty; withPrice: boolean }) {
+function PropertyFields({ i, withPrice, channels }: { i?: VisibleProperty; withPrice: boolean; channels: ReservationChannel[] }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
@@ -45,6 +46,17 @@ function PropertyFields({ i, withPrice }: { i?: VisibleProperty; withPrice: bool
           <TextInput name="price" inputMode="decimal" defaultValue={i?.basePriceCents ? centsToField(i.basePriceCents) : ""} placeholder="350,00" required />
         </Field>
       ) : null}
+      <fieldset className="flex flex-col gap-2 sm:col-span-2">
+        <legend className="mb-1 text-sm font-semibold">Canais deste imóvel</legend>
+        <input type="hidden" name="has_channels" value="1" />
+        {channels.map((c) => (
+          <label key={c.id} className="flex min-h-8 items-center gap-2 text-sm">
+            <input type="checkbox" name="channel" value={c.id} defaultChecked={!i || !c.offIn.includes(i.id)} className="size-4" />
+            <ChannelIcon icon={c.icon} className="size-4" />
+            {c.name}
+          </label>
+        ))}
+      </fieldset>
     </div>
   );
 }
@@ -119,6 +131,7 @@ async function Content() {
   const adjustmentsByProperty = new Map<number, Adjustment[]>();
   const rulesByProperty = new Map<number, PriceRuleView[]>();
   const today = todayOf(new Date());
+  const channels = reservationChannels(db);
   if (withPrice) {
     for (const i of properties) {
       const r = listAdjustments(db, u, i.id);
@@ -128,7 +141,7 @@ async function Content() {
     }
   }
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-3xl font-extrabold tracking-tight">Imóveis e preços</h1>
@@ -137,7 +150,7 @@ async function Content() {
         {canEdit ? (
           <FormDrawer trigger={<><Plus aria-hidden /> Novo imóvel</>} title="Novo imóvel" description="Horários padrão e preço-base da noite.">
             <Form action={createPropertyAction} buttonLabel="Cadastrar">
-              <PropertyFields withPrice />
+              <PropertyFields withPrice channels={channels} />
             </Form>
           </FormDrawer>
         ) : null}
@@ -166,7 +179,7 @@ async function Content() {
                   <>
                     <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar ${i.name}`} variant="outline" size="sm">
                       <Form action={updatePropertyAction.bind(null, i.id)} buttonLabel="Salvar alterações">
-                        <PropertyFields i={i} withPrice={withPrice} />
+                        <PropertyFields i={i} withPrice={withPrice} channels={channels} />
                       </Form>
                     </FormDrawer>
                     <form action={togglePropertyAction.bind(null, i.id, !i.active)}>

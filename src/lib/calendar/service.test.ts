@@ -391,3 +391,12 @@ describe("preço com regras por dia da semana", () => {
     expect(properties[0].days.every((d) => d.priceCents === undefined)).toBe(true);
   });
 });
+
+describe("periodCalendar e a saída no primeiro dia", () => {
+  it("só traz a reserva que sai no primeiro dia quando pedido, para desenhar a manhã dela", () => {
+    ok(s.createReservation(db, owner, reservation(houseId, "2026-12-08", "2026-12-10")));
+    const ids = (departures: boolean) => s.periodCalendar(db, owner, [houseId], "2026-12-10", "2026-12-17", new Date(), departures).properties[0].reservations.length;
+    expect(ids(false)).toBe(0);
+    expect(ids(true)).toBe(1);
+  });
+});

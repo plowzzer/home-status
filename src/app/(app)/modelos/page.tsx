@@ -47,7 +47,7 @@ async function Content() {
   const result = listTemplates(db, u);
   const templates = result.ok ? result.templates : [];
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <h1 className="text-2xl font-extrabold tracking-tight">Modelos de mensagem</h1>
 
       <section aria-labelledby="campos" className="bg-card flex flex-col gap-2 rounded-lg border p-4 text-sm">

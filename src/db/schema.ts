@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Pares chave/valor do próprio app (contador de inícios, versão do esquema de dados etc.).
 // As tabelas do domínio (imóveis, reservas...) entram a partir da Fase 1 e 2.
@@ -82,8 +82,26 @@ export const channel = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
+    /** Chave de CHANNEL_ICONS. */
+    icon: text("icon").notNull().default("handshake"),
+    /** Desativado: não aparece para novas reservas em imóvel nenhum. */
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
   },
   (t) => [uniqueIndex("channel_name_unique").on(t.name)],
+);
+
+/** Canais que um Imóvel não usa. Guarda a exceção, para um canal novo valer em todos. */
+export const propertyDisabledChannel = sqliteTable(
+  "property_disabled_channel",
+  {
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    channelId: integer("channel_id")
+      .notNull()
+      .references(() => channel.id),
+  },
+  (t) => [primaryKey({ columns: [t.propertyId, t.channelId] })],
 );
 
 // ---- Clientes, Desistência, Anotações e Modelos (Fase 3) ----

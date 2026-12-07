@@ -4,7 +4,9 @@ import { ArrowRight, CalendarDays, DoorClosed, DoorOpen, Moon, Repeat, TriangleA
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
-import { listChannels, listProperties, todayOf } from "@/lib/calendar/service";
+import { channelsUsedBy } from "@/lib/domain/channels";
+import { channelIconsByName, listProperties, reservationChannels, todayOf } from "@/lib/calendar/service";
+import { ChannelIcon } from "@/components/channel-icon";
 import { weekAgenda } from "@/lib/dashboard/service";
 import { customerOptions } from "@/lib/customers/service";
 import { formatPeriod, addDays } from "@/lib/domain/dates";
@@ -52,7 +54,12 @@ async function Content() {
 
   const properties = listProperties(db, u);
   const canReserve = can(role, "reservation", "write");
-  const channels = canReserve ? listChannels(db) : [];
+  const channels = reservationChannels(db);
+  const icons = channelIconsByName(db);
+  // A legenda mostra os canais que algum destes imóveis usa, mais os que aparecem na semana.
+  const inWeek = new Set(week.rows.flatMap((r) => r.cells.flatMap((c) => (c.cell.type === "reservation" ? [c.cell.channel] : []))));
+  const usedByShown = channelsUsedBy(channels, properties.map((p) => p.id)).map((c) => c.name);
+  const legend = [...new Set([...usedByShown, ...inWeek])];
 
   const { counters } = week;
   const todayRow = week.days[0].date === today && today < week.start ? week.days[0] : null;
@@ -141,7 +148,7 @@ async function Content() {
                 Agenda da semana
               </h2>
               <p className="text-muted-foreground mt-1 mb-4 text-sm">Chegadas, saídas e bloqueios, com o horário padrão de cada imóvel.</p>
-              <Agenda days={week.days} today={today} />
+              <Agenda days={week.days} today={today} icons={icons} />
             </section>
 
             {can(role, "customer", "read") ? (
@@ -191,14 +198,14 @@ async function Content() {
                   </span>
                 ))}
                 {week.rows.map((row) => (
-                  <WeekRow key={row.property.id} row={row} />
+                  <WeekRow key={row.property.id} row={row} icons={icons} />
                 ))}
               </div>
             </div>
             <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               <span className="inline-flex items-center gap-1.5"><i className="bg-card inline-block size-3 rounded border" /> Livre</span>
-              {listChannels(db).map(({ name: c }) => (
-                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${channelClass(c)}`} /> {c}</span>
+              {legend.map((c) => (
+                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-grid size-5 place-items-center rounded border ${channelClass(icons[c])}`}><ChannelIcon icon={icons[c]} className="size-3" /></i> {c}</span>
               ))}
               <span className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${BLOCK_STYLE}`} /> Bloqueio</span>
               <span className="inline-flex items-center gap-1.5"><i className="inline-block size-3 rounded border border-dashed border-[#b4400a]" /> Incompleta</span>
@@ -214,7 +221,7 @@ async function Content() {
   );
 }
 
-function WeekRow({ row }: { row: Week["rows"][number] }) {
+function WeekRow({ row, icons }: { row: Week["rows"][number]; icons: Record<string, string> }) {
   return (
     <>
       <span className="flex items-center truncate pr-2 text-sm font-semibold">{row.property.name}</span>
@@ -227,8 +234,11 @@ function WeekRow({ row }: { row: Week["rows"][number] }) {
             key={date}
             href={`/reservas/${cell.reservationId}`}
             title={`${cell.channel}${cell.incomplete ? " · incompleta" : ""}`}
-            className={`${base} ${channelClass(cell.channel)} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
-          />
+            className={`${base} grid place-items-center ${channelClass(icons[cell.channel])} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
+          >
+            <ChannelIcon icon={icons[cell.channel]} className="size-4" />
+            <span className="sr-only">{cell.channel}</span>
+          </Link>
         );
       })}
     </>

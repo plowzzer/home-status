@@ -93,7 +93,7 @@ async function Content({ searchParams }: Pick<PageProps<"/financeiro/relatorios"
   const empty = `Nada lançado em ${period}.`;
 
   return (
-    <div className="flex max-w-4xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
         <h1 className="text-2xl font-extrabold tracking-tight">Financeiro</h1>
         <FinanceNav current="/financeiro/relatorios" />

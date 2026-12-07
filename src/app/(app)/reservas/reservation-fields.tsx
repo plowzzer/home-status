@@ -3,9 +3,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { previewReservationAction } from "@/app/calendar-actions/actions";
+import { ChannelIcon } from "@/components/channel-icon";
 import { channelClass } from "@/components/channel-style";
+import { channelsUsedBy } from "@/lib/domain/channels";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
-import type { ReservationPreview } from "@/lib/calendar/service";
+import type { ReservationChannel, ReservationPreview } from "@/lib/calendar/service";
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
 import { formatShortPeriod } from "@/lib/domain/reservation-summary";
 
@@ -24,14 +26,17 @@ export function ReservationFields({
   noteSlot,
 }: {
   properties: { id: number; name: string }[];
-  channels: { id: number; name: string }[];
+  channels: ReservationChannel[];
   currentProperty?: number;
   canSeeAmounts: boolean;
   customerSlot: ReactNode;
   noteSlot: ReactNode;
 }) {
   const [property, setProperty] = useState(String(currentProperty ?? properties[0]?.id ?? ""));
-  const [channel, setChannel] = useState(String(channels[0]?.id ?? ""));
+  const [picked, setChannel] = useState("");
+  // Só os canais do imóvel escolhido; ao trocar de imóvel, um canal que ele não usa dá lugar ao primeiro da lista.
+  const available = channelsUsedBy(channels, [Number(property)]);
+  const channel = available.some((c) => String(c.id) === picked) ? picked : String(available[0]?.id ?? "");
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [amount, setAmount] = useState("");
@@ -80,16 +85,17 @@ export function ReservationFields({
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-semibold">Canal</legend>
         <div className="flex flex-wrap gap-2">
-          {channels.map((c) => {
+          {available.map((c) => {
             const on = String(c.id) === channel;
             return (
               <label
                 key={c.id}
-                className={`inline-flex min-h-11 cursor-pointer items-center rounded-xl border px-5 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/40 ${
-                  on ? `${channelClass(c.name)} shadow-[inset_0_0_0_1px_var(--primary)]` : "bg-card"
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-5 text-sm font-semibold has-[:focus-visible]:ring-4 has-[:focus-visible]:ring-ring/40 ${
+                  on ? `${channelClass(c.icon)} shadow-[inset_0_0_0_1px_var(--primary)]` : "bg-card"
                 }`}
               >
                 <input type="radio" name="channel" value={c.id} checked={on} onChange={() => setChannel(String(c.id))} className="sr-only" />
+                <ChannelIcon icon={c.icon} className="size-4" />
                 {c.name}
               </label>
             );

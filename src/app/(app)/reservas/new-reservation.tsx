@@ -5,7 +5,7 @@ import { CustomerPicker } from "@/components/customer-picker";
 import { Field } from "@/components/ui/field";
 import { ReservationFields } from "./reservation-fields";
 import { FormDrawer } from "@/components/form-drawer";
-import type { VisibleProperty } from "@/lib/calendar/service";
+import type { ReservationChannel, VisibleProperty } from "@/lib/calendar/service";
 import type { CustomerOption } from "@/lib/customers/service";
 
 /** Botão "Nova reserva" e o painel lateral com o formulário. É o único lugar onde se lança uma reserva. */
@@ -22,7 +22,7 @@ export function NewReservation({
   canAddNote,
 }: {
   properties: VisibleProperty[];
-  channels: { id: number; name: string }[];
+  channels: ReservationChannel[];
   customers: CustomerOption[];
   currentProperty?: number;
   /** Cliente já escolhido ao abrir (a partir da ficha do cliente). */

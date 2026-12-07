@@ -1,9 +1,10 @@
+import { ChannelIcon } from "@/components/channel-icon";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Ban, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
 import { getDb } from "@/db/client";
-import { todayOf } from "@/lib/calendar/service";
+import { channelIconsByName, todayOf } from "@/lib/calendar/service";
 import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
 import { CopyButton } from "@/app/access/copy-button";
@@ -37,6 +38,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
   const u = await requireAccess("reservation");
   const role = u.role as Role;
   const db = getDb();
+  const icons = channelIconsByName(db);
   const { id } = await params;
   const result = getReservationDetail(db, u, Number(id));
   if (!result.ok) notFound();
@@ -47,7 +49,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
   const nights = nightsBetween(r.checkIn, r.checkOut);
 
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
+    <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-1">
         <Link href={`/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}`} className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
           ← Calendário
@@ -56,7 +58,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
           {r.property.name}: {formatDateBr(r.checkIn)} → {formatDateBr(r.checkOut)}
         </h1>
         <p className="text-muted-foreground text-sm">
-          {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · {r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
+          {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
           {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
         </p>
         {r.cancelled ? <p className="text-destructive text-sm font-semibold">Reserva cancelada: as datas estão livres.</p> : null}

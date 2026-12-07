@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Users, Wallet, Building2 } from "lucide-react";
+import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Settings, Wallet, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/access/actions";
 import { can, type Role, type Resource } from "@/lib/access/policies";
@@ -11,7 +11,7 @@ export const instant = false;
 
 const ROLE_LABEL: Record<Role, string> = { owner: "Dono", manager: "Gestor", staff: "Equipe" };
 
-const MENU: { href: string; label: string; resource: Resource; icon: typeof Users }[] = [
+const MENU: { href: string; label: string; resource: Resource; icon: typeof Settings }[] = [
   { href: "/", label: "Esta semana", resource: "dashboard", icon: LayoutDashboard },
   { href: "/calendario", label: "Calendário", resource: "calendar", icon: CalendarDays },
   { href: "/reservas", label: "Reservas", resource: "reservation", icon: CalendarCheck },
@@ -19,7 +19,7 @@ const MENU: { href: string; label: string; resource: Resource; icon: typeof User
   { href: "/financeiro", label: "Financeiro", resource: "finance", icon: Wallet },
   { href: "/modelos", label: "Modelos de mensagem", resource: "message", icon: MessageSquareText },
   { href: "/imoveis", label: "Imóveis e preços", resource: "property", icon: Home },
-  { href: "/usuarios", label: "Usuários", resource: "users", icon: Users },
+  { href: "/configuracoes", label: "Configurações", resource: "settings", icon: Settings },
 ];
 
 export default function LayoutApp({ children }: { children: ReactNode }) {
@@ -37,14 +37,14 @@ async function Shell({ children }: { children: ReactNode }) {
   const items = MENU.filter((i) => can(role, i.resource, "read"));
   return (
     <div className="flex flex-1 flex-col md:flex-row">
-      <aside className="bg-card flex shrink-0 flex-col gap-4 border-b p-4 md:w-62 md:border-r md:border-b-0">
+      <aside className="bg-card flex min-w-0 shrink-0 flex-col gap-4 border-b p-4 md:sticky md:top-0 md:h-dvh md:w-62 md:self-start md:overflow-y-auto md:border-r md:border-b-0">
         <div className="flex items-center gap-2.5 font-extrabold tracking-tight">
           <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-md">
             <Building2 className="size-5" aria-hidden />
           </span>
           Gestão de Imóveis
         </div>
-        <nav aria-label="Principal" className="flex gap-1 md:flex-col">
+        <nav aria-label="Principal" className="flex shrink-0 gap-1 overflow-x-auto md:flex-col md:overflow-visible">
           {items.map(({ href, label, icon: Icon }) => (
             <NavLink key={href} href={href}>
               <Icon className="size-[18px]" aria-hidden /> {label}
@@ -63,7 +63,9 @@ async function Shell({ children }: { children: ReactNode }) {
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-6 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-6 md:p-8">
+        <div className="mx-auto w-full max-w-5xl">{children}</div>
+      </main>
     </div>
   );
 }

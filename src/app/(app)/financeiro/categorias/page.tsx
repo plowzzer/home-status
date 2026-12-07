@@ -5,17 +5,13 @@ import { getDb } from "@/db/client";
 import { Form } from "@/app/access/form";
 import {
   createCategoryAction,
-  createChannelAction,
   removeCategoryAction,
-  removeChannelAction,
   renameCategoryAction,
-  renameChannelAction,
 } from "@/app/finance-actions/actions";
 import { FormDrawer } from "@/components/form-drawer";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import { requireAccess } from "@/lib/access/session";
-import { listChannelsWithUse } from "@/lib/channels/service";
 import { listCategories } from "@/lib/finance/service";
 import type { FormState } from "@/app/access/state";
 import { FinanceNav } from "../shared";
@@ -98,8 +94,7 @@ async function Content() {
   const u = await requireAccess("finance");
   const db = getDb();
   const categories = listCategories(db, u);
-  const channels = listChannelsWithUse(db, u);
-  if (!categories.ok || !channels.ok) notFound();
+  if (!categories.ok) notFound();
 
   const categoryRows = (direction: "in" | "out"): Row[] =>
     categories.categories
@@ -113,24 +108,11 @@ async function Content() {
       }));
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-extrabold tracking-tight">Financeiro</h1>
       <FinanceNav current="/financeiro/categorias" />
       <NameList id="saidas" title="Categorias de saída" newLabel="Nova categoria de saída" create={createCategoryAction.bind(null, "out")} rows={categoryRows("out")} />
       <NameList id="entradas" title="Categorias de entrada" newLabel="Nova categoria de entrada" create={createCategoryAction.bind(null, "in")} rows={categoryRows("in")} />
-      <NameList
-        id="canais"
-        title="Canais"
-        newLabel="Novo canal"
-        create={createChannelAction}
-        rows={channels.channels.map((c) => ({
-          id: c.id,
-          name: c.name,
-          note: c.inUse ? "Tem reservas." : null,
-          rename: renameChannelAction.bind(null, c.id),
-          remove: c.inUse || channels.channels.length === 1 ? null : removeChannelAction.bind(null, c.id),
-        }))}
-      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { ChannelIcon } from "@/components/channel-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Plus, Search, TriangleAlert } from "lucide-react";
@@ -9,7 +10,7 @@ import { FormDrawer } from "@/components/form-drawer";
 import { Button } from "@/components/ui/button";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
-import { listChannels, listProperties } from "@/lib/calendar/service";
+import { channelIconsByName, listProperties, reservationChannels } from "@/lib/calendar/service";
 import { customerOptions, customerProfile, listCustomers } from "@/lib/customers/service";
 import { CANCELLER_LABEL } from "@/lib/domain/cancellation";
 import { formatCurrency } from "@/lib/domain/money";
@@ -27,6 +28,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
   const u = await requireAccess("customer");
   const role = u.role as Role;
   const db = getDb();
+  const icons = channelIconsByName(db);
   const result = listCustomers(db, u, search);
   const customers = result.ok ? result.customers : [];
   // Um cliente aberto pelo endereço continua na tela mesmo que a busca o esconda da lista.
@@ -117,7 +119,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
               <dt className="text-muted-foreground">Canal mais usado</dt>
               <dd>
                 {detail.topChannel ? (
-                  <span className={`inline-flex rounded-full border px-2.5 text-xs leading-5 font-semibold ${channelClass(detail.topChannel)}`}>{detail.topChannel}</span>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs leading-5 font-semibold ${channelClass(icons[detail.topChannel])}`}><ChannelIcon icon={icons[detail.topChannel]} className="size-3" />{detail.topChannel}</span>
                 ) : (
                   "—"
                 )}
@@ -142,6 +144,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
                         {formatShortPeriod(r.checkIn, r.checkOut)} {r.checkIn.slice(0, 4)} · {r.property}
                       </Link>
                       <p className="text-muted-foreground">
+                        <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />
                         {r.channel}
                         {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
                         {r.cancelled ? " · cancelada" : ""}
@@ -169,7 +172,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
               {can(role, "reservation", "write") ? (
                 <NewReservation
                   properties={listProperties(db, u)}
-                  channels={listChannels(db)}
+                  channels={reservationChannels(db)}
                   customers={customerOptions(db, u)}
                   initialCustomer={detail.customer.id}
                   variant="outline"

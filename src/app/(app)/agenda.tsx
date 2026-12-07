@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Ban, LogIn, LogOut, Repeat } from "lucide-react";
 import { weekday, WEEKDAY_SHORT, type DateString } from "@/lib/domain/dates";
 import { formatHour, weekdayName, type AgendaDay, type AgendaEvent } from "@/lib/domain/week";
+import { ChannelIcon } from "@/components/channel-icon";
 import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
 
 // Desenho da agenda da semana. O que entra em cada dia vem de domain/week.ts; aqui só se desenha.
@@ -10,7 +11,7 @@ function Pill({ children, className = "" }: { children: React.ReactNode; classNa
   return <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 text-xs leading-5 font-semibold ${className}`}>{children}</span>;
 }
 
-function EventCard({ event }: { event: AgendaEvent }) {
+function EventCard({ event, icons }: { event: AgendaEvent; icons: Record<string, string> }) {
   if (event.kind === "block") {
     return (
       <li className="flex items-start gap-3 rounded-2xl border p-3 text-sm">
@@ -51,7 +52,10 @@ function EventCard({ event }: { event: AgendaEvent }) {
         </p>
         <p className="text-muted-foreground truncate">{who}</p>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <Pill className={channelClass(event.channel)}>{event.channel}</Pill>
+          <Pill className={channelClass(icons[event.channel])}>
+            <ChannelIcon icon={icons[event.channel]} className="size-3" />
+            {event.channel}
+          </Pill>
           <span className="text-muted-foreground">
             {event.kind === "arrival" ? `${event.guests} ${event.guests === 1 ? "hóspede" : "hóspedes"} · a partir das ${formatHour(event.time)}` : `até as ${formatHour(event.time)}`}
           </span>
@@ -61,7 +65,7 @@ function EventCard({ event }: { event: AgendaEvent }) {
   );
 }
 
-export function Agenda({ days, today }: { days: AgendaDay[]; today: DateString }) {
+export function Agenda({ days, today, icons }: { days: AgendaDay[]; today: DateString; icons: Record<string, string> }) {
   return (
     <ol className="flex flex-col">
       {days.map((day) => {
@@ -78,7 +82,7 @@ export function Agenda({ days, today }: { days: AgendaDay[]; today: DateString }
             ) : (
               <ul className="flex flex-col gap-2">
                 {day.events.map((e, i) => (
-                  <EventCard key={`${e.kind}-${"reservationId" in e ? e.reservationId : e.blockId}-${i}`} event={e} />
+                  <EventCard key={`${e.kind}-${"reservationId" in e ? e.reservationId : e.blockId}-${i}`} event={e} icons={icons} />
                 ))}
               </ul>
             )}
