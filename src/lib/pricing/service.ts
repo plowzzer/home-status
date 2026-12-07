@@ -133,7 +133,9 @@ export function listPriceRules(db: Db, actor: Actor, propertyId: number, now = n
     const currentVersion = current ? latestVersion(versions, today) : null;
     const end = endDate(versions);
     // Mudanças agendadas para depois da remoção nunca vão valer: não aparecem.
-    const scheduled = versions.filter((v) => v.effectiveFrom > today && (end === null || v.effectiveFrom < end || (v.ended && v.effectiveFrom === end))).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id);
+    const upcoming = versions.filter((v) => v.effectiveFrom > today && (end === null || v.effectiveFrom < end || (v.ended && v.effectiveFrom === end))).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom) || a.id - b.id);
+    // Duas mudanças para o mesmo dia: só a última vai valer.
+    const scheduled = upcoming.filter((v, i) => upcoming[i + 1]?.effectiveFrom !== v.effectiveFrom);
     if (!currentVersion && !scheduled.some((v) => !v.ended)) continue;
     rules.push({ id, current: currentVersion ? view(currentVersion) : null, scheduled: scheduled.map(view) });
   }

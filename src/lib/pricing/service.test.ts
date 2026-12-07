@@ -142,6 +142,16 @@ describe("listar", () => {
   });
 });
 
+describe("mudanças agendadas para o mesmo dia", () => {
+  it("mostra só a última, que é a que vai valer", () => {
+    const { id } = ok(s.createPriceRule(c.db, c.owner, c.houseId, input(), now));
+    ok(s.changePriceRule(c.db, c.owner, id, input({ value: 15, effectiveFrom: "2026-12-20" }), now));
+    ok(s.changePriceRule(c.db, c.owner, id, input({ value: 20, effectiveFrom: "2026-12-20" }), now));
+    const [rule] = ok(s.listPriceRules(c.db, c.owner, c.houseId, now)).rules;
+    expect(rule.scheduled.map((v) => [v.effectiveFrom, v.value])).toEqual([["2026-12-20", 20]]);
+  });
+});
+
 describe("regras vigentes para o preço", () => {
   it("devolve só as vigentes na data", () => {
     const { id } = ok(s.createPriceRule(c.db, c.owner, c.houseId, input(), now));

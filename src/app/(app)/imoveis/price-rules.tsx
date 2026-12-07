@@ -58,13 +58,15 @@ export function PriceRules({ propertyId, basePriceCents, today, rules }: { prope
                       <RuleFields basePriceCents={basePriceCents} today={today} defaults={defaultsOf(basis)} />
                     </Form>
                   </FormDrawer>
-                  <FormDrawer trigger={<><Trash2 aria-hidden /> Remover…</>} title="Remover regra de preço" description={`Remove “${describeRule(basis)}”. Reservas já lançadas não mudam.`} variant="ghost" size="sm">
-                    <Form action={endPriceRuleAction.bind(null, r.id)} buttonLabel="Remover regra">
-                      <Field label="Deixa de valer a partir de" hint="Hoje ou depois. Até lá, a regra continua valendo.">
-                        <TextInput name="from" type="date" min={today} defaultValue={today} required />
-                      </Field>
-                    </Form>
-                  </FormDrawer>
+                  {r.scheduled.some((v) => v.ended) ? null : (
+                    <FormDrawer trigger={<><Trash2 aria-hidden /> Remover…</>} title="Remover regra de preço" description={`Remove “${describeRule(basis)}”. Reservas já lançadas não mudam.`} variant="ghost" size="sm">
+                      <Form action={endPriceRuleAction.bind(null, r.id)} buttonLabel="Remover regra">
+                        <Field label="Deixa de valer a partir de" hint="Hoje ou depois. Até lá, a regra continua valendo.">
+                          <TextInput name="from" type="date" min={today} defaultValue={today} required />
+                        </Field>
+                      </Form>
+                    </FormDrawer>
+                  )}
                 </div>
                 {r.scheduled.map((v) => (
                   <p key={`${v.effectiveFrom}-${v.ended}-${v.value}-${v.weekdays.join()}`} className="text-muted-foreground flex items-center gap-1.5">
