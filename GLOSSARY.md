@@ -33,7 +33,7 @@ _Avoid_: Sincronização, integração
 ### Reservas e clientes
 
 **Canal**:
-A origem de uma reserva: uma plataforma (Airbnb, Booking) ou aluguel direto/pessoal.
+A origem de uma reserva: uma plataforma (Airbnb, Booking) ou aluguel direto/pessoal. Pode ser desativado no sistema ou desligado em um **Imóvel**; as reservas já lançadas continuam com ele.
 _Avoid_: Plataforma, fonte, origem
 
 **Reserva**:

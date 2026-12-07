@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { getDb } from "@/db/client";
 import { requireUser } from "@/lib/access/session";
 import type { Actor, Failure } from "@/lib/calendar/service";
-import * as channels from "@/lib/channels/service";
 import { parseCurrency } from "@/lib/domain/money";
 import * as finance from "@/lib/finance/service";
 import type { FormState } from "@/app/access/state";
@@ -78,20 +77,5 @@ export async function renameCategoryAction(id: number, _: FormState, d: FormData
 
 export async function removeCategoryAction(id: number): Promise<void> {
   finance.removeCategory(getDb(), await actor(), id);
-  revalidatePath("/", "layout");
-}
-
-// ---- Canais ----
-
-export async function createChannelAction(_: FormState, d: FormData): Promise<FormState> {
-  return response(channels.createChannel(getDb(), await actor(), text(d, "name")), "Canal criado.");
-}
-
-export async function renameChannelAction(id: number, _: FormState, d: FormData): Promise<FormState> {
-  return response(channels.renameChannel(getDb(), await actor(), id, text(d, "name")), "Canal renomeado.");
-}
-
-export async function removeChannelAction(id: number): Promise<void> {
-  channels.removeChannel(getDb(), await actor(), id);
   revalidatePath("/", "layout");
 }

@@ -1,10 +1,11 @@
+import { ChannelIcon } from "@/components/channel-icon";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getDb } from "@/db/client";
 import { buttonVariants } from "@/components/ui/button";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
-import { listChannels, listProperties, todayOf } from "@/lib/calendar/service";
+import { channelIconsByName, listProperties, reservationChannels, todayOf } from "@/lib/calendar/service";
 import { customerOptions } from "@/lib/customers/service";
 import { CANCELLER_LABEL } from "@/lib/domain/cancellation";
 import { formatDateBr, nightsBetween } from "@/lib/domain/dates";
@@ -40,6 +41,7 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
   const u = await requireAccess("reservation");
   const role = u.role as Role;
   const db = getDb();
+  const icons = channelIconsByName(db);
   const sp = await searchParams;
   const scopeParam = typeof sp.scope === "string" ? sp.scope : "";
   const scope = (RESERVATION_SCOPES as readonly string[]).includes(scopeParam) ? (scopeParam as ReservationScope) : "upcoming";
@@ -53,13 +55,13 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
   const active = properties.filter((i) => i.active);
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="flex-1 text-2xl font-extrabold tracking-tight">Reservas</h1>
         {canReserve && active.length > 0 ? (
           <NewReservation
             properties={active}
-            channels={listChannels(db)}
+            channels={reservationChannels(db)}
             customers={can(role, "customer", "read") ? customerOptions(db, u) : []}
             currentProperty={property}
             canSeeAmounts={can(role, "reservation_amounts", "read")}
@@ -105,7 +107,7 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
                   </p>
                   <p className="text-muted-foreground">
                     {r.customer ? `${r.customer.name} · ` : ""}
-                    {r.channel} · {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"}
+                    <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"}
                     {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
                   </p>
                   {r.cancellation ? (

@@ -10,6 +10,7 @@ import { grantPropertiesAction } from "@/app/calendar-actions/actions";
 import { staffProperties, listProperties } from "@/lib/calendar/service";
 import { listPendingInvitations, listUsers } from "@/lib/access/service";
 import { requireAccess } from "@/lib/access/session";
+import { SettingsTabs } from "../tabs";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -31,9 +32,9 @@ async function Content() {
   const invitations = listPendingInvitations(db);
   const properties = listProperties(db, me);
   return (
-    <div className="flex max-w-3xl flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-2xl font-extrabold tracking-tight">Usuários</h1>
+    <div className="flex flex-col gap-8">
+      <SettingsTabs current="/configuracoes/usuarios" />
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <FormDrawer trigger={<><UserPlus aria-hidden /> Convidar alguém</>} title="Convidar alguém" description="A pessoa cria a própria senha pelo link do convite.">
           <Form action={inviteAction} buttonLabel="Criar convite">
             <Field label="E-mail">

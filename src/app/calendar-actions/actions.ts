@@ -30,7 +30,9 @@ function response(r: { ok: true } | service.Failure, warning: string): FormState
 
 function parseProperty(d: FormData) {
   const price = parseCurrency(text(d, "price"));
-  return { name: text(d, "name"), checkinTime: text(d, "checkin"), checkoutTime: text(d, "checkout"), basePriceCents: price ?? 0 };
+  // O marcador separa "desmarcou todos" (erro) de um formulário que não mostra os canais.
+  const channelIds = d.has("has_channels") ? d.getAll("channel").map(Number) : undefined;
+  return { name: text(d, "name"), checkinTime: text(d, "checkin"), checkoutTime: text(d, "checkout"), basePriceCents: price ?? 0, channelIds };
 }
 
 export async function createPropertyAction(_: FormState, d: FormData): Promise<FormState> {

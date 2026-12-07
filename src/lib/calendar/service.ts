@@ -1,6 +1,6 @@
-import { and, asc, eq, gt, lt } from "drizzle-orm";
+import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { priceAdjustment, block, channel, customer, note, property, reservation, user, userProperty } from "@/db/schema";
+import { priceAdjustment, block, channel, customer, note, property, propertyDisabledChannel, reservation, user, userProperty } from "@/db/schema";
 import { can, type Role } from "@/lib/access/policies";
 import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
@@ -26,6 +26,7 @@ export const noPermission: Failure = { ok: false, reason: "no_permission", messa
 export const notFound = (o: string): Failure => ({ ok: false, reason: "not_found", message: `${o} não encontrado.` });
 export const invalid = (message: string): Failure => ({ ok: false, reason: "invalid", message });
 
+const NO_CHANNEL = "Marque pelo menos um canal para o imóvel.";
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // ---------- estado ----------
@@ -86,15 +87,17 @@ function validateProperty(d: PropertyData): string | null {
   return null;
 }
 
-export function createProperty(db: Db, actor: Actor, d: PropertyData, now = new Date()): { ok: true; id: number } | Failure {
+export function createProperty(db: Db, actor: Actor, d: PropertyData & { channelIds?: number[] }, now = new Date()): { ok: true; id: number } | Failure {
   if (!can(actor.role, "property", "write")) return noPermission;
   const error = validateProperty(d);
   if (error) return invalid(error);
+  if (noChannel(db, d.channelIds)) return invalid(NO_CHANNEL);
   const i = db
     .insert(property)
     .values({ name: d.name.trim(), defaultCheckinTime: d.checkinTime, defaultCheckoutTime: d.checkoutTime, basePriceCents: d.basePriceCents, createdAt: now })
     .returning()
     .get();
+  if (d.channelIds) saveChannels(db, i.id, d.channelIds);
   return { ok: true, id: i.id };
 }
 
@@ -102,7 +105,7 @@ export function updateProperty(
   db: Db,
   actor: Actor,
   id: number,
-  d: Partial<PropertyData> & { active?: boolean },
+  d: Partial<PropertyData> & { active?: boolean; channelIds?: number[] },
 ): { ok: true } | Failure {
   if (!can(actor.role, "property", "write")) return noPermission;
   const current = db.select().from(property).where(eq(property.id, id)).get();
@@ -115,6 +118,8 @@ export function updateProperty(
   };
   const error = validateProperty(together);
   if (error) return invalid(error);
+  if (noChannel(db, d.channelIds)) return invalid(NO_CHANNEL);
+  if (d.channelIds) saveChannels(db, id, d.channelIds);
   db.update(property)
     .set({ name: together.name.trim(), defaultCheckinTime: together.checkinTime, defaultCheckoutTime: together.checkoutTime, basePriceCents: together.basePriceCents, active: d.active ?? current.active })
     .where(eq(property.id, id))
@@ -135,9 +140,42 @@ export function setStaffProperties(db: Db, actor: Actor, userId: number, propert
   return { ok: true };
 }
 
-export function listChannels(db: Db): { id: number; name: string }[] {
+export function listChannels(db: Db): { id: number; name: string; icon: string; active: boolean }[] {
   return db.select().from(channel).orderBy(asc(channel.id)).all();
 }
+
+export type ReservationChannel = { id: number; name: string; icon: string; /** Imóveis que não usam o canal. */ offIn: number[] };
+
+/** Os canais que o formulário de reserva oferece. */
+export function reservationChannels(db: Db): ReservationChannel[] {
+  const off = db.select().from(propertyDisabledChannel).all();
+  return listChannels(db)
+    .filter((x) => x.active)
+    .map(({ id, name, icon }) => ({ id, name, icon, offIn: off.filter((o) => o.channelId === id).map((o) => o.propertyId) }));
+}
+
+/** Nome do canal → chave do ícone, para as telas que só têm o nome. */
+export function channelIconsByName(db: Db): Record<string, string> {
+  return Object.fromEntries(listChannels(db).map((x) => [x.name, x.icon]));
+}
+
+/** De cada imóvel, os canais que recebem reserva nele: os ativos no sistema menos os desligados no imóvel. */
+export function channelsByProperty(db: Db, propertyIds: number[]): Record<number, number[]> {
+  const active = listChannels(db).filter((x) => x.active);
+  const off = new Set(db.select().from(propertyDisabledChannel).all().map((x) => `${x.propertyId}:${x.channelId}`));
+  return Object.fromEntries(propertyIds.map((p) => [p, active.filter((x) => !off.has(`${p}:${x.id}`)).map((x) => x.id)]));
+}
+
+/** Grava quais canais ativos o imóvel usa. O que foi desligado de um canal hoje inativo fica como está. */
+function saveChannels(db: Db, propertyId: number, channelIds: number[]): void {
+  const used = new Set(channelIds);
+  for (const x of listChannels(db).filter((x) => x.active)) {
+    db.delete(propertyDisabledChannel).where(and(eq(propertyDisabledChannel.propertyId, propertyId), eq(propertyDisabledChannel.channelId, x.id))).run();
+    if (!used.has(x.id)) db.insert(propertyDisabledChannel).values({ propertyId, channelId: x.id }).run();
+  }
+}
+
+const noChannel = (db: Db, channelIds: number[] | undefined) => channelIds !== undefined && !listChannels(db).some((x) => x.active && channelIds.includes(x.id));
 
 // ---------- ocupação (conflitos) ----------
 
@@ -201,6 +239,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   if (rangeError) return invalid(rangeError);
   if (!Number.isInteger(d.guests) || d.guests < 1 || d.guests > 99) return invalid("Informe o número de hóspedes (1 a 99).");
   if (!db.select().from(channel).where(eq(channel.id, d.channelId)).get()) return invalid("Escolha um canal.");
+  if (!channelsByProperty(db, [prop.id])[prop.id].includes(d.channelId)) return invalid("Esse imóvel não usa esse canal.");
   if (d.grossAmountCents !== null && (!Number.isInteger(d.grossAmountCents) || d.grossAmountCents < 0)) return invalid("Informe um valor válido.");
 
   // Cliente: existente (precisa poder ler clientes) ou novo (precisa poder gravar clientes).
@@ -417,7 +456,7 @@ function readMonth(db: Db, actor: Actor, prop: PropertyRow, month: Month, asOf: 
 }
 
 /** Tudo de um imóvel em [start, end): dias, reservas, bloqueios e ajustes. Ponto único de leitura do calendário. */
-function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, end: DateString, asOf: DateString) {
+function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, end: DateString, asOf: DateString, departuresOnStart = false) {
   const withAmount = can(actor.role, "reservation_amounts", "read");
   const withCustomer = can(actor.role, "customer_name", "read");
   const withCancellation = can(actor.role, "cancellation", "read");
@@ -426,7 +465,7 @@ function readPeriod(db: Db, actor: Actor, prop: PropertyRow, start: DateString, 
     .from(reservation)
     .innerJoin(channel, eq(channel.id, reservation.channelId))
     .leftJoin(customer, eq(customer.id, reservation.customerId))
-    .where(and(eq(reservation.propertyId, prop.id), lt(reservation.checkIn, end), gt(reservation.checkOut, start)))
+    .where(and(eq(reservation.propertyId, prop.id), lt(reservation.checkIn, end), (departuresOnStart ? gte : gt)(reservation.checkOut, start)))
     .orderBy(asc(reservation.checkIn))
     .all()
     .map(({ r, channel: channelName, customerId, customerName }) => {
@@ -489,11 +528,20 @@ export function timeline(db: Db, actor: Actor, propertyIds: number[], month: Mon
 
 
 /** Um período qualquer (uma quinzena, por exemplo) de vários imóveis. Só entram os imóveis que o usuário pode ver. */
-export function periodCalendar(db: Db, actor: Actor, propertyIds: number[], start: DateString, end: DateString, now = new Date()) {
+export function periodCalendar(
+  db: Db,
+  actor: Actor,
+  propertyIds: number[],
+  start: DateString,
+  end: DateString,
+  now = new Date(),
+  /** Traz também as reservas que saem em `start`: o calendário desenha a manhã delas. */
+  departuresOnStart = false,
+) {
   const requested = new Set(propertyIds);
   const properties = allowedProperties(db, actor)
     .filter((i) => requested.has(i.id))
-    .map((prop) => readPeriod(db, actor, prop, start, end, todayOf(now)));
+    .map((prop) => readPeriod(db, actor, prop, start, end, todayOf(now), departuresOnStart));
   return { ok: true as const, properties };
 }
 

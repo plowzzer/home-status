@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { addDays, MONDAY_FIRST, weekday, WEEKDAY_LABELS, type DateString } from "@/lib/domain/dates";
-import { placeSegments, type Placed, type Segment } from "@/lib/domain/lanes";
+import { dayFraction, placeSegments, type Placed, type Segment } from "@/lib/domain/lanes";
+import { ChannelIcon } from "@/components/channel-icon";
 import { BLOCK_STYLE, CHANNEL_STYLE, OTHER_CHANNEL } from "@/components/channel-style";
 import { formatCurrency, formatCurrencyShort } from "@/lib/domain/money";
 import type { CalendarDay } from "@/lib/domain/calendar";
@@ -11,8 +12,7 @@ import type { MonthBlock, MonthReservation, VisibleProperty } from "@/lib/calend
 
 const BAR_HEIGHT = 34;
 
-
-export type Bar = { key: string; label: string; title: string; style: string; href?: string };
+export type Bar = { key: string; label: string; title: string; style: string; href?: string; icon?: string };
 
 export type PropertyPeriod = {
   property: VisibleProperty;
@@ -21,9 +21,14 @@ export type PropertyPeriod = {
   blocks: MonthBlock[];
 };
 
-/** Reservas confirmadas e bloqueios do imóvel, como faixas de noites. */
-function segments(p: PropertyPeriod, withPropertyName: boolean): Segment<Bar>[] {
+/**
+ * Reservas confirmadas e bloqueios do imóvel como faixas. A reserva vai do horário de check-in no dia da entrada
+ * ao de check-out no dia da saída; o bloqueio cobre dias inteiros, começando depois de quem sai no primeiro deles.
+ */
+function segments(p: PropertyPeriod, withPropertyName: boolean, icons: Record<string, string>): Segment<Bar>[] {
   const prefix = withPropertyName ? `${p.property.name} · ` : "";
+  const startAt = dayFraction(p.property.defaultCheckinTime);
+  const endAt = dayFraction(p.property.defaultCheckoutTime);
   const reservations = p.reservations
     .filter((r) => !r.cancelled)
     .map((r): Segment<Bar> => {
@@ -35,9 +40,12 @@ function segments(p: PropertyPeriod, withPropertyName: boolean): Segment<Bar>[] 
           title: `${prefix}${label} · ${r.channel} · ${r.guests} ${r.guests === 1 ? "hóspede" : "hóspedes"}${r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}`,
           style: CHANNEL_STYLE[r.channel] ?? OTHER_CHANNEL,
           href: `/reservas/${r.id}`,
+          icon: icons[r.channel],
         },
         start: r.checkIn,
         end: r.checkOut,
+        startAt,
+        endAt,
       };
     });
   const blocks = p.blocks.map(
@@ -45,27 +53,35 @@ function segments(p: PropertyPeriod, withPropertyName: boolean): Segment<Bar>[] 
       item: { key: `b${b.id}`, label: prefix + (b.reason || "Bloqueio"), title: `${prefix}Bloqueio${b.reason ? `: ${b.reason}` : ""}`, style: BLOCK_STYLE },
       start: b.checkIn,
       end: b.checkOut,
+      startAt: p.reservations.some((r) => !r.cancelled && r.checkOut === b.checkIn) ? endAt : 0,
     }),
   );
   return [...reservations, ...blocks];
 }
 
-function BarView({ placed, rowOffset }: { placed: Placed<Bar>; rowOffset: number }) {
-  const { item } = placed;
+function BarView({ placed, row, days }: { placed: Placed<Bar>; row: number; days: number }) {
+  const { item, from, to } = placed;
   const className = [
-    "mx-[3px] my-[2px] block h-[30px] truncate border px-2.5 text-xs leading-[26px] font-semibold no-underline",
+    "my-[2px] flex h-[30px] min-w-0 items-center gap-1.5 overflow-hidden border px-1.5 text-xs font-semibold no-underline",
     item.style,
     placed.cutBefore ? "rounded-l-none border-l-0" : "rounded-l-xl",
     placed.cutAfter ? "rounded-r-none border-r-0" : "rounded-r-xl",
   ].join(" ");
-  const style = { gridRow: placed.lane + rowOffset, gridColumn: `${placed.colStart} / ${placed.colEnd}` };
+  // A faixa ocupa a linha inteira da grade e se posiciona por porcentagem: começa e termina no meio dos dias.
+  const style = { gridRow: row, gridColumn: "1 / -1", marginLeft: `${(from / days) * 100}%`, width: `${((to - from) / days) * 100}%` };
+  const content = (
+    <>
+      {item.icon ? <ChannelIcon icon={item.icon} /> : null}
+      <span className="truncate">{item.label}</span>
+    </>
+  );
   return item.href ? (
     <Link href={item.href} title={item.title} className={`${className} hover:brightness-95`} style={style}>
-      {item.label}
+      {content}
     </Link>
   ) : (
     <div title={item.title} className={className} style={style}>
-      {item.label}
+      {content}
     </div>
   );
 }
@@ -95,22 +111,23 @@ function PriceCell({ day, column, row }: { day: CalendarDay; column: number; row
   );
 }
 
-/** Quinzena: uma linha por imóvel, 14 dias, preço da noite abaixo das faixas. */
-export function FortnightBoard({ start, rows, today }: { start: DateString; rows: PropertyPeriod[]; today: DateString }) {
-  const dates = Array.from({ length: 14 }, (_, i) => addDays(start, i));
+/** 7 dias ou quinzena: uma linha por imóvel, preço da noite abaixo das faixas. */
+export function RowsBoard({ start, days, rows, today, icons }: { start: DateString; days: 7 | 14; rows: PropertyPeriod[]; today: DateString; icons: Record<string, string> }) {
+  const dates = Array.from({ length: days }, (_, i) => addDays(start, i));
+  const columns = { gridTemplateColumns: `repeat(${days}, minmax(0, 1fr))` };
   return (
     <div className="bg-card overflow-x-auto rounded-2xl border shadow-sm">
-      <div className="min-w-[920px]">
+      <div className={days === 7 ? "min-w-[640px]" : "min-w-[920px]"}>
         <div className="flex">
           <div className="text-muted-foreground flex w-[200px] flex-none items-center px-4 text-[13px]">Imóvel</div>
-          <div className="grid min-w-0 flex-1 grid-cols-14">
+          <div className="grid min-w-0 flex-1" style={columns}>
             {dates.map((d) => (
               <DayHead key={d} date={d} today={today} />
             ))}
           </div>
         </div>
         {rows.map((p) => {
-          const placed = placeSegments(segments(p, false), start, 14);
+          const placed = placeSegments(segments(p, false, icons), start, days);
           const lanes = Math.max(1, ...placed.map((b) => b.lane + 1));
           const showPrice = p.days.some((d) => d.priceCents !== undefined);
           const rowsCount = lanes + (showPrice ? 1 : 0);
@@ -122,12 +139,12 @@ export function FortnightBoard({ start, rows, today }: { start: DateString; rows
                   {p.property.defaultCheckinTime} – {p.property.defaultCheckoutTime}
                 </span>
               </div>
-              <div className="grid min-w-0 flex-1 grid-cols-14" style={{ gridTemplateRows: `repeat(${rowsCount}, ${BAR_HEIGHT}px)` }}>
+              <div className="grid min-w-0 flex-1" style={{ ...columns, gridTemplateRows: `repeat(${rowsCount}, ${BAR_HEIGHT}px)` }}>
                 {dates.map((d, i) => (
                   <div key={d} className={`border-l ${weekday(d) === 0 || weekday(d) === 6 ? "bg-[#eceff5]" : ""}`} style={{ gridColumn: i + 1, gridRow: `1 / span ${rowsCount}` }} aria-hidden />
                 ))}
                 {placed.map((b) => (
-                  <BarView key={b.item.key} placed={b} rowOffset={1} />
+                  <BarView key={b.item.key} placed={b} row={b.lane + 1} days={days} />
                 ))}
                 {showPrice ? p.days.map((d, i) => <PriceCell key={d.date} day={d} column={i + 1} row={lanes + 1} />) : null}
               </div>
@@ -152,6 +169,7 @@ export function MonthBoard({
   today,
   rows,
   single,
+  icons,
 }: {
   gridStart: DateString;
   weeks: number;
@@ -159,8 +177,9 @@ export function MonthBoard({
   today: DateString;
   rows: PropertyPeriod[];
   single: boolean;
+  icons: Record<string, string>;
 }) {
-  const all = rows.flatMap((p) => segments(p, !single));
+  const all = rows.flatMap((p) => segments(p, !single, icons));
   const daysByDate = new Map(single ? (rows[0]?.days ?? []).map((d) => [d.date, d]) : []);
   return (
     <div className="bg-card overflow-hidden rounded-2xl border shadow-sm">
@@ -196,7 +215,7 @@ export function MonthBoard({
               );
             })}
             {placed.map((b) => (
-              <BarView key={`${weekStart}-${b.item.key}`} placed={b} rowOffset={2} />
+              <BarView key={`${weekStart}-${b.item.key}`} placed={b} row={b.lane + 2} days={7} />
             ))}
           </div>
         );
@@ -205,13 +224,16 @@ export function MonthBoard({
   );
 }
 
-export function Legend({ channels, showPrices }: { channels: string[]; showPrices: boolean }) {
+export function Legend({ channels, icons, showPrices }: { channels: string[]; icons: Record<string, string>; showPrices: boolean }) {
   const swatch = (cls: string) => <span className={`size-3.5 rounded border ${cls}`} />;
   return (
     <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
       {channels.map((c) => (
         <span key={c} className="inline-flex items-center gap-1.5">
-          {swatch(CHANNEL_STYLE[c] ?? OTHER_CHANNEL)} {c}
+          <span className={`grid size-5 place-items-center rounded border ${CHANNEL_STYLE[c] ?? OTHER_CHANNEL}`}>
+            <ChannelIcon icon={icons[c]} className="size-3" />
+          </span>
+          {c}
         </span>
       ))}
       <span className="inline-flex items-center gap-1.5">

@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { channel, reservation } from "@/db/schema";
+import { channel, property, propertyDisabledChannel, reservation } from "@/db/schema";
 import { can } from "@/lib/access/policies";
-import { invalid, listChannels, noPermission, notFound, type Actor, type Failure } from "@/lib/calendar/service";
+import { channelsByProperty, invalid, listChannels, noPermission, notFound, type Actor, type Failure } from "@/lib/calendar/service";
+import { DEFAULT_CHANNEL_ICON, isChannelIcon } from "@/lib/domain/channel-icons";
 import { stripAccents } from "@/lib/domain/search";
 
 // Cadastro dos Canais. Quem só precisa da lista (formulário de reserva) usa listChannels do calendário.
@@ -18,35 +19,62 @@ function nameError(db: Db, name: string, ignoreId?: number): string | null {
 
 const isInUse = (db: Db, id: number) => db.select({ id: reservation.id }).from(reservation).where(eq(reservation.channelId, id)).limit(1).get() !== undefined;
 
-export function listChannelsWithUse(db: Db, actor: Actor): { ok: true; channels: { id: number; name: string; inUse: boolean }[] } | Failure {
+/** Por que o canal não pode sair de uso, ou null: sobraria um imóvel (ou o app) sem canal nenhum. */
+function neededBy(db: Db, id: number): string | null {
+  if (!listChannels(db).some((x) => x.active && x.id !== id)) return "O app precisa de pelo menos um canal ativo.";
+  const properties = db.select({ id: property.id, name: property.name }).from(property).where(eq(property.active, true)).all();
+  const enabled = channelsByProperty(db, properties.map((p) => p.id));
+  const stranded = properties.find((p) => enabled[p.id].every((c) => c === id));
+  return stranded ? `${stranded.name} ficaria sem canal. Marque outro canal no imóvel antes.` : null;
+}
+
+export type ChannelWithUse = { id: number; name: string; icon: string; active: boolean; inUse: boolean };
+
+export function listChannelsWithUse(db: Db, actor: Actor): { ok: true; channels: ChannelWithUse[] } | Failure {
   if (!can(actor.role, "settings", "read")) return noPermission;
   return { ok: true, channels: listChannels(db).map((x) => ({ ...x, inUse: isInUse(db, x.id) })) };
 }
 
-export function createChannel(db: Db, actor: Actor, name: string): { ok: true; id: number } | Failure {
+export function createChannel(db: Db, actor: Actor, name: string, icon: string = DEFAULT_CHANNEL_ICON): { ok: true; id: number } | Failure {
   if (!can(actor.role, "settings", "write")) return noPermission;
   const clean = name.trim();
   const error = nameError(db, clean);
   if (error) return invalid(error);
-  return { ok: true, id: db.insert(channel).values({ name: clean }).returning().get().id };
+  if (!isChannelIcon(icon)) return invalid("Escolha um ícone da lista.");
+  return { ok: true, id: db.insert(channel).values({ name: clean, icon }).returning().get().id };
 }
 
-export function renameChannel(db: Db, actor: Actor, id: number, name: string): { ok: true } | Failure {
+export function updateChannel(db: Db, actor: Actor, id: number, d: { name?: string; icon?: string }): { ok: true } | Failure {
+  if (!can(actor.role, "settings", "write")) return noPermission;
+  const current = listChannels(db).find((x) => x.id === id);
+  if (!current) return notFound("Canal");
+  const name = (d.name ?? current.name).trim();
+  const error = nameError(db, name, id);
+  if (error) return invalid(error);
+  const icon = d.icon ?? current.icon;
+  if (!isChannelIcon(icon)) return invalid("Escolha um ícone da lista.");
+  db.update(channel).set({ name, icon }).where(eq(channel.id, id)).run();
+  return { ok: true };
+}
+
+export function setChannelActive(db: Db, actor: Actor, id: number, active: boolean): { ok: true } | Failure {
   if (!can(actor.role, "settings", "write")) return noPermission;
   if (!listChannels(db).some((x) => x.id === id)) return notFound("Canal");
-  const clean = name.trim();
-  const error = nameError(db, clean, id);
+  const error = active ? null : neededBy(db, id);
   if (error) return invalid(error);
-  db.update(channel).set({ name: clean }).where(eq(channel.id, id)).run();
+  db.update(channel).set({ active }).where(eq(channel.id, id)).run();
   return { ok: true };
 }
 
 export function removeChannel(db: Db, actor: Actor, id: number): { ok: true } | Failure {
   if (!can(actor.role, "settings", "write")) return noPermission;
-  const all = listChannels(db);
-  if (!all.some((x) => x.id === id)) return notFound("Canal");
-  if (isInUse(db, id)) return invalid("Esse canal tem reservas e não pode ser removido.");
-  if (all.length === 1) return invalid("O app precisa de pelo menos um canal.");
-  db.delete(channel).where(eq(channel.id, id)).run();
+  if (!listChannels(db).some((x) => x.id === id)) return notFound("Canal");
+  if (isInUse(db, id)) return invalid("Esse canal tem reservas e não pode ser removido. Você pode desativá-lo.");
+  const error = neededBy(db, id);
+  if (error) return invalid(error);
+  db.transaction((tx) => {
+    tx.delete(propertyDisabledChannel).where(eq(propertyDisabledChannel.channelId, id)).run();
+    tx.delete(channel).where(eq(channel.id, id)).run();
+  });
   return { ok: true };
 }

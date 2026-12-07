@@ -115,7 +115,7 @@ export async function inviteAction(_: FormState, d: FormData): Promise<FormState
         text: `${me.name} convidou você para a Gestão de Imóveis.\n\nCrie sua senha pelo link (vale por 7 dias):\n${link}`,
       })
     : false;
-  revalidatePath("/usuarios");
+  revalidatePath("/configuracoes/usuarios");
   return {
     warning: sent ? `Convite enviado para ${r.email}. O link também está abaixo.` : "Convite criado. Envie o link abaixo à pessoa (vale por 7 dias).",
     link,
@@ -132,5 +132,5 @@ export async function generateRecoveryLinkAction(userId: number): Promise<FormSt
 export async function toggleActiveAction(userId: number, activate: boolean): Promise<void> {
   const me = await requireAccess("users", "write");
   setActive(getDb(), userId, activate, me.id);
-  revalidatePath("/usuarios");
+  revalidatePath("/configuracoes/usuarios");
 }

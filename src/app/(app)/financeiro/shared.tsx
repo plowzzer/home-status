@@ -6,7 +6,7 @@ import { formatCurrency } from "@/lib/domain/money";
 const SECTIONS = [
   { href: "/financeiro", label: "Lançamentos" },
   { href: "/financeiro/relatorios", label: "Relatórios" },
-  { href: "/financeiro/categorias", label: "Categorias e canais" },
+  { href: "/financeiro/categorias", label: "Categorias" },
 ] as const;
 
 export function FinanceNav({ current }: { current: (typeof SECTIONS)[number]["href"] }) {
