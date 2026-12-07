@@ -1,4 +1,3 @@
-import { ChannelIcon } from "@/components/channel-icon";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getDb } from "@/db/client";
@@ -7,11 +6,10 @@ import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
 import { channelIconsByName, listProperties, reservationChannels, todayOf } from "@/lib/calendar/service";
 import { customerOptions } from "@/lib/customers/service";
-import { CANCELLER_LABEL } from "@/lib/domain/cancellation";
-import { formatDateBr, nightsBetween } from "@/lib/domain/dates";
-import { formatCurrency } from "@/lib/domain/money";
+import { groupByCheckInMonth } from "@/lib/domain/reservation-summary";
 import { listReservations, RESERVATION_SCOPES, type ReservationScope } from "@/lib/reservations/service";
 import { NewReservation } from "./new-reservation";
+import { ReservationCard } from "./reservation-card";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -52,6 +50,7 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
   const result = listReservations(db, u, { scope, today, propertyId: property });
   const reservations = result.ok ? result.reservations : [];
   const canReserve = can(role, "reservation", "write");
+  const showCustomer = can(role, "customer_name", "read");
   const active = properties.filter((i) => i.active);
 
   return (
@@ -96,35 +95,23 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
       {reservations.length === 0 ? (
         <p className="text-muted-foreground text-sm">{EMPTY[scope]}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {reservations.map((r) => {
-            const nights = nightsBetween(r.checkIn, r.checkOut);
-            return (
-              <li key={r.id} className="bg-card flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    {formatDateBr(r.checkIn)} → {formatDateBr(r.checkOut)} · {r.property.name}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {r.customer ? `${r.customer.name} · ` : ""}
-                    <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"}
-                    {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
-                  </p>
-                  {r.cancellation ? (
-                    <p className="text-muted-foreground">
-                      Desistência: {r.cancellation.cancelledBy ? CANCELLER_LABEL[r.cancellation.cancelledBy] : "—"}
-                      {r.cancellation.date ? ` em ${formatDateBr(r.cancellation.date)}` : ""}
-                      {r.cancellation.retainedAmountCents ? ` · retido ${formatCurrency(r.cancellation.retainedAmountCents)}` : ""}
-                    </p>
-                  ) : null}
-                </div>
-                <Link className="text-primary font-semibold underline" href={`/reservas/${r.id}`}>
-                  Abrir
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="flex flex-col gap-8">
+          {groupByCheckInMonth(reservations).map((group) => (
+            <section key={group.month} aria-labelledby={`month-${group.month}`} className="flex flex-col gap-3">
+              <h2 id={`month-${group.month}`} className="flex items-baseline gap-2 border-b pb-2 text-lg font-bold tracking-tight">
+                {group.label}
+                <span className="text-muted-foreground text-sm font-normal">
+                  {group.items.length} {group.items.length === 1 ? "reserva" : "reservas"}
+                </span>
+              </h2>
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {group.items.map((r) => (
+                  <ReservationCard key={r.id} reservation={r} channelIcon={icons[r.channel]} showCustomer={showCustomer} />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
     </div>
   );
