@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Ban, LogIn, LogOut, Repeat } from "lucide-react";
-import { weekday, type DateString } from "@/lib/domain/dates";
+import { weekday, WEEKDAY_SHORT, type DateString } from "@/lib/domain/dates";
 import { formatHour, weekdayName, type AgendaDay, type AgendaEvent } from "@/lib/domain/week";
 import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
 
 // Desenho da agenda da semana. O que entra em cada dia vem de domain/week.ts; aqui só se desenha.
 
-const SHORT_WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
 function Pill({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 text-xs leading-5 font-semibold ${className}`}>{children}</span>;
@@ -72,7 +71,7 @@ export function Agenda({ days, today }: { days: AgendaDay[]; today: DateString }
           <li key={day.date} className="grid grid-cols-[4.25rem_1fr] gap-3 border-t py-3 first:border-t-0 first:pt-0">
             <div className="flex flex-col items-start pt-1">
               {isToday ? <span className="text-primary text-xs font-bold uppercase">Hoje</span> : null}
-              <span className={`text-sm capitalize ${isToday ? "text-primary font-bold" : "text-muted-foreground font-semibold"}`}>{SHORT_WEEKDAYS[weekday(day.date)]}</span>
+              <span className={`text-sm capitalize ${isToday ? "text-primary font-bold" : "text-muted-foreground font-semibold"}`}>{WEEKDAY_SHORT[weekday(day.date)]}</span>
               <span className={`text-2xl leading-none font-extrabold ${isToday ? "text-primary" : ""}`}>{Number(day.date.slice(8))}</span>
             </div>
             {day.events.length === 0 ? (

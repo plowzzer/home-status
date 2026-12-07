@@ -11,7 +11,7 @@ import { listAdjustments, listProperties, todayOf, type VisibleProperty } from "
 import { listPriceRules, type PriceRuleView } from "@/lib/pricing/service";
 import { PriceRules } from "./price-rules";
 import { requireAccess } from "@/lib/access/session";
-import { formatCurrency } from "@/lib/domain/money";
+import { centsToField, formatCurrency } from "@/lib/domain/money";
 import type { Adjustment } from "@/lib/domain/prices";
 import { formatDateBr, addDays } from "@/lib/domain/dates";
 
@@ -24,10 +24,6 @@ export default function Properties() {
       <Content />
     </Suspense>
   );
-}
-
-function centsToField(cents: number): string {
-  return (cents / 100).toFixed(2).replace(".", ",");
 }
 
 function PropertyFields({ i, withPrice }: { i?: VisibleProperty; withPrice: boolean }) {

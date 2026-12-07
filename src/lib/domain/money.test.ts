@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCurrency, formatCurrencyShort, parseCurrency } from "./money";
+import { centsToField, formatCurrency, formatCurrencyShort, parseCurrency } from "./money";
 
 describe("lerReais", () => {
   it("lê valores no formato brasileiro", () => {
@@ -32,5 +32,14 @@ describe("formatarReaisCurto", () => {
     expect(formatCurrencyShort(30000).replace(/\s/g, " ")).toBe("R$ 300");
     expect(formatCurrencyShort(123400).replace(/\s/g, " ")).toBe("R$ 1.234");
     expect(formatCurrencyShort(22050).replace(/\s/g, " ")).toBe("R$ 220,50");
+  });
+});
+
+describe("centsToField", () => {
+  it("escreve centavos como o campo do formulário espera, e parseCurrency lê de volta", () => {
+    expect(centsToField(35000)).toBe("350,00");
+    expect(centsToField(5)).toBe("0,05");
+    expect(centsToField(123456)).toBe("1234,56");
+    expect(parseCurrency(centsToField(123456))).toBe(123456);
   });
 });

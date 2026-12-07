@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { addDays, weekday, type DateString } from "@/lib/domain/dates";
+import { addDays, MONDAY_FIRST, weekday, WEEKDAY_LABELS, type DateString } from "@/lib/domain/dates";
 import { placeSegments, type Placed, type Segment } from "@/lib/domain/lanes";
 import { BLOCK_STYLE, CHANNEL_STYLE, OTHER_CHANNEL } from "@/components/channel-style";
 import { formatCurrency, formatCurrencyShort } from "@/lib/domain/money";
@@ -9,7 +9,6 @@ import type { MonthBlock, MonthReservation, VisibleProperty } from "@/lib/calend
 // Desenho do calendário: faixas coloridas por canal, uma por reserva ou bloqueio, sobre uma grade de dias.
 // A posição das faixas vem de lanes.ts (puro); aqui só se desenha.
 
-const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const BAR_HEIGHT = 34;
 
 
@@ -78,7 +77,7 @@ function DayHead({ date, today }: { date: DateString; today: DateString }) {
     <div
       className={`flex min-h-[52px] flex-col items-center justify-center border-l text-[13px] leading-4 ${weekend ? "bg-[#eceff5]" : ""} ${isToday ? "text-primary font-bold shadow-[inset_0_-3px_0_var(--primary)]" : "text-muted-foreground"}`}
     >
-      <span>{WEEKDAYS[weekday(date)]}</span>
+      <span>{WEEKDAY_LABELS[weekday(date)]}</span>
       <b>{Number(date.slice(8))}</b>
     </div>
   );
@@ -166,9 +165,9 @@ export function MonthBoard({
   return (
     <div className="bg-card overflow-hidden rounded-2xl border shadow-sm">
       <div className="text-muted-foreground grid grid-cols-7 border-b text-center text-xs font-semibold">
-        {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((w) => (
-          <div key={w} className="py-2.5">
-            {w}
+        {MONDAY_FIRST.map((day) => (
+          <div key={day} className="py-2.5">
+            {WEEKDAY_LABELS[day]}
           </div>
         ))}
       </div>

@@ -1,4 +1,4 @@
-import { addDays, listNights, nightsBetween, weekday, type DateString } from "./dates";
+import { addDays, listNights, nightsBetween, weekday, WEEKDAY_NAMES, type DateString } from "./dates";
 
 // A semana da tela "Esta semana": agenda de chegadas, saídas e bloqueios, contadores e uma linha por imóvel.
 // Módulo puro: recebe o que já foi lido (e já filtrado pelo que o usuário pode ver) e só monta a tela.
@@ -68,8 +68,6 @@ export function weekStart(today: DateString): DateString {
   const w = weekday(today);
   return w === 0 ? addDays(today, 1) : addDays(today, -(w - 1));
 }
-
-const WEEKDAY_NAMES = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 
 /** "sábado 12" */
 export function dayLabel(d: DateString): string {
