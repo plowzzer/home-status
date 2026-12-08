@@ -10,11 +10,16 @@ Precisa de Docker com Compose. A imagem publicada vale para amd64 e arm64.
 mkdir home-status && cd home-status
 curl -fsSLO https://raw.githubusercontent.com/plowzzer/home-status/main/docker-compose.yml
 curl -fsSL -o .env https://raw.githubusercontent.com/plowzzer/home-status/main/.env.example
-# ajuste o .env (principalmente APP_URL)
+# ajuste o .env (APP_BIND e APP_URL, ver abaixo)
 docker compose up -d
 ```
 
-Abra o endereço do app e **crie logo a conta do Dono**: numa instalação nova, quem acessar primeiro fica com ela. Só exponha o app à internet depois disso.
+Abra o app e **crie logo a conta do Dono**: numa instalação nova, quem acessar primeiro fica com ela.
+
+Por padrão o app só responde no próprio servidor (`http://localhost:3000`). Conforme o caso, no `.env`:
+
+- **Rede local, sem proxy:** `APP_BIND=0.0.0.0` e `APP_URL=http://IP-DO-SERVIDOR:3000` (os links de convite usam esse endereço).
+- **Internet:** mantenha `APP_BIND=127.0.0.1` e siga a seção HTTPS. Para criar o Dono antes de o proxy existir, use um túnel (`ssh -L 3000:localhost:3000 usuario@servidor`) e abra `http://localhost:3000`.
 
 Para compilar a partir do código em vez de baixar a imagem:
 
@@ -28,7 +33,7 @@ Um serviço, um volume (`dados`, montado em `/data`, onde ficam `app.db` e as fo
 
 ### HTTPS
 
-Fora da sua rede local, coloque o app atrás de um proxy com HTTPS e use `APP_URL=https://...`. Com [Caddy](https://caddyserver.com), o `Caddyfile` é:
+Fora da sua rede local, coloque o app atrás de um proxy com HTTPS e, só quando ele estiver funcionando, mude para `APP_URL=https://...` e rode `docker compose up -d`. Com [Caddy](https://caddyserver.com), o `Caddyfile` é:
 
 ```
 imoveis.seudominio.com {
@@ -38,19 +43,19 @@ imoveis.seudominio.com {
 
 ### Backup e restauração
 
-O backup é a pasta `/data` inteira (banco e fotos, ver [ADR 0005](docs/adr/0005-fotos-em-arquivos-ao-lado-do-banco.md)). Pare o app antes de copiar, para o banco não ser lido no meio de uma gravação:
+O backup é a pasta `/data` inteira (banco e fotos, ver [ADR 0005](docs/adr/0005-fotos-em-arquivos-ao-lado-do-banco.md)). Copie sempre a pasta toda (parte dos dados fica em `app.db-wal`, não só em `app.db`) e pare o app antes, para o banco não ser lido no meio de uma gravação:
 
 ```bash
 docker compose stop
-docker compose cp app:/data ./backup-$(date +%F)
+docker compose cp app:/data ./backup-$(date +%F-%H%M%S)
 docker compose start
 ```
 
-Para restaurar (apaga os dados atuais; troque a data pela do seu backup):
+Para restaurar (apaga os dados atuais; troque o nome pelo da pasta do seu backup):
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -u root -v "$PWD/backup-AAAA-MM-DD:/backup:ro" app sh -c 'test -f /backup/app.db && rm -rf /data/* && cp -a /backup/. /data/ && chown -R node:node /data'
+docker compose run --rm --no-deps -u root -v "$PWD/backup-AAAA-MM-DD-HHMMSS:/backup:ro" app sh -c 'test -f /backup/app.db && rm -rf /data/* && cp -a /backup/. /data/ && chown -R node:node /data'
 docker compose start
 ```
 
@@ -62,6 +67,8 @@ Faça um backup e depois:
 docker compose pull
 docker compose up -d
 ```
+
+Quem compilou do código usa `git pull` e repete o comando com os dois arquivos `-f` da instalação. Para escolher quando mudar de versão, fixe `APP_VERSION` no `.env` (ex.: `0.1.0`).
 
 As migrações do banco são aplicadas sozinhas na subida. Voltar para uma versão anterior depois de uma migração pede a restauração do backup.
 
