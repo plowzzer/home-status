@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { channel, property, propertyDisabledChannel, reservation } from "@/db/schema";
+import { channel, property, propertyDisabledChannel, propertyListing, reservation } from "@/db/schema";
 import { can } from "@/lib/access/policies";
 import { channelsByProperty, invalid, listChannels, noPermission, notFound, type Actor, type Failure } from "@/lib/calendar/service";
 import { DEFAULT_CHANNEL_ICON, isChannelIcon } from "@/lib/domain/channel-icons";
@@ -75,6 +75,7 @@ export function removeChannel(db: Db, actor: Actor, id: number): { ok: true } | 
   if (error) return invalid(error);
   db.transaction((tx) => {
     tx.delete(propertyDisabledChannel).where(eq(propertyDisabledChannel.channelId, id)).run();
+    tx.delete(propertyListing).where(eq(propertyListing.channelId, id)).run();
     tx.delete(channel).where(eq(channel.id, id)).run();
   });
   return { ok: true };

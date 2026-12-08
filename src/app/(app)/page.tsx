@@ -156,7 +156,7 @@ async function Content() {
                 </span>
                 Agenda da semana
               </h2>
-              <p className="text-muted-foreground mt-1 mb-4 text-sm">Chegadas, saídas e bloqueios, com o horário padrão de cada imóvel.</p>
+              <p className="text-muted-foreground mt-1 mb-4 text-sm">Chegadas, saídas, bloqueios e quem está hospedado hoje, com o horário padrão de cada imóvel.</p>
               <Agenda days={week.days} today={today} icons={icons} />
             </section>
 

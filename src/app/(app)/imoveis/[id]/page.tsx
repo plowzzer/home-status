@@ -27,7 +27,9 @@ import {
   type Amenity,
   type SheetInfo,
 } from "@/lib/domain/property-sheet";
+import { listChannels, listingsByProperty } from "@/lib/calendar/service";
 import { listPhotos } from "@/lib/photos/service";
+import { Listings } from "@/components/listings";
 import { getSheet } from "@/lib/property-sheet/service";
 import { Gallery } from "./gallery";
 import { PhotoUpload } from "./photos";
@@ -247,6 +249,7 @@ async function Content({ params }: Pick<PageProps<"/imoveis/[id]">, "params">) {
         <p className="text-muted-foreground text-sm">
           Check-in {property.defaultCheckinTime} · check-out {property.defaultCheckoutTime}
         </p>
+        <Listings channels={listChannels(db)} listings={listingsByProperty(db, u)[id]} />
       </Section>
 
       <Section

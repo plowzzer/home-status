@@ -1,9 +1,10 @@
 import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { priceAdjustment, block, channel, customer, note, property, propertyDisabledChannel, reservation, user, userProperty } from "@/db/schema";
+import { priceAdjustment, block, channel, customer, note, property, propertyDisabledChannel, propertyListing, reservation, user, userProperty } from "@/db/schema";
 import { can, type Role } from "@/lib/access/policies";
 import { maskPhone } from "@/lib/domain/masks";
 import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
+import { MAX_EXTERNAL_ID, normalizeReservationCode, parseListingId } from "@/lib/domain/external-ids";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
 import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, todayIn, type DateString, type Month } from "@/lib/domain/dates";
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
@@ -88,17 +89,57 @@ function validateProperty(d: PropertyData): string | null {
   return null;
 }
 
-export function createProperty(db: Db, actor: Actor, d: PropertyData & { channelIds?: number[] }, now = new Date()): { ok: true; id: number } | Failure {
+/** ID do anúncio por canal. Texto vazio apaga; canal que não vem na lista fica como está. */
+export type ListingInput = { channelId: number; listingId: string };
+
+function cleanListings(db: Db, input: ListingInput[], propertyId?: number): { listings: ListingInput[] } | { error: string } {
+  const names = new Map(listChannels(db).map((x) => [x.id, x.name]));
+  const taken = db.select({ l: propertyListing, name: property.name }).from(propertyListing).innerJoin(property, eq(property.id, propertyListing.propertyId)).all();
+  const listings: ListingInput[] = [];
+  for (const { channelId, listingId } of input) {
+    const channelName = names.get(channelId);
+    if (!channelName) return { error: "Canal desconhecido." };
+    const id = parseListingId(listingId);
+    if (id === null) return { error: `Não achei o ID no endereço do ${channelName}. Cole o ID do anúncio.` };
+    if (id.length > MAX_EXTERNAL_ID) return { error: `O ID do anúncio pode ter no máximo ${MAX_EXTERNAL_ID} caracteres.` };
+    const other = id && taken.find((t) => t.l.channelId === channelId && t.l.listingId === id && t.l.propertyId !== propertyId);
+    if (other) return { error: `Esse ID do ${channelName} já está no imóvel ${other.name}.` };
+    listings.push({ channelId, listingId: id });
+  }
+  return { listings };
+}
+
+function saveListings(db: Db, propertyId: number, listings: ListingInput[]): void {
+  for (const { channelId, listingId } of listings) {
+    db.delete(propertyListing).where(and(eq(propertyListing.propertyId, propertyId), eq(propertyListing.channelId, channelId))).run();
+    if (listingId) db.insert(propertyListing).values({ propertyId, channelId, listingId }).run();
+  }
+}
+
+/** De cada imóvel que o ator vê, os IDs de anúncio por canal. */
+export function listingsByProperty(db: Db, actor: Actor): Record<number, Record<number, string>> {
+  const visible = new Set(allowedProperties(db, actor, true).map((p) => p.id));
+  const byProperty: Record<number, Record<number, string>> = {};
+  for (const l of db.select().from(propertyListing).all()) {
+    if (visible.has(l.propertyId)) (byProperty[l.propertyId] ??= {})[l.channelId] = l.listingId;
+  }
+  return byProperty;
+}
+
+export function createProperty(db: Db, actor: Actor, d: PropertyData & { channelIds?: number[]; listings?: ListingInput[] }, now = new Date()): { ok: true; id: number } | Failure {
   if (!can(actor.role, "property", "write")) return noPermission;
   const error = validateProperty(d);
   if (error) return invalid(error);
   if (noChannel(db, d.channelIds)) return invalid(NO_CHANNEL);
+  const cleaned = cleanListings(db, d.listings ?? []);
+  if ("error" in cleaned) return invalid(cleaned.error);
   const i = db
     .insert(property)
     .values({ name: d.name.trim(), defaultCheckinTime: d.checkinTime, defaultCheckoutTime: d.checkoutTime, basePriceCents: d.basePriceCents, createdAt: now })
     .returning()
     .get();
   if (d.channelIds) saveChannels(db, i.id, d.channelIds);
+  saveListings(db, i.id, cleaned.listings);
   return { ok: true, id: i.id };
 }
 
@@ -106,7 +147,7 @@ export function updateProperty(
   db: Db,
   actor: Actor,
   id: number,
-  d: Partial<PropertyData> & { active?: boolean; channelIds?: number[] },
+  d: Partial<PropertyData> & { active?: boolean; channelIds?: number[]; listings?: ListingInput[] },
 ): { ok: true } | Failure {
   if (!can(actor.role, "property", "write")) return noPermission;
   const current = db.select().from(property).where(eq(property.id, id)).get();
@@ -120,7 +161,10 @@ export function updateProperty(
   const error = validateProperty(together);
   if (error) return invalid(error);
   if (noChannel(db, d.channelIds)) return invalid(NO_CHANNEL);
+  const cleaned = cleanListings(db, d.listings ?? [], id);
+  if ("error" in cleaned) return invalid(cleaned.error);
   if (d.channelIds) saveChannels(db, id, d.channelIds);
+  saveListings(db, id, cleaned.listings);
   db.update(property)
     .set({ name: together.name.trim(), defaultCheckinTime: together.checkinTime, defaultCheckoutTime: together.checkoutTime, basePriceCents: together.basePriceCents, active: d.active ?? current.active })
     .where(eq(property.id, id))
@@ -226,11 +270,26 @@ export type ReservationData = {
   customerId?: number | null;
   /** Cria o Cliente junto com a Reserva, na mesma transação (opcional; vale só se não houver clienteId). */
   newCustomer?: { name: string; phone?: string; email?: string };
+  /** Código que o Canal deu à reserva (opcional). */
+  externalCode?: string;
   /** Anotação inicial da reserva (opcional; precisa poder gravar anotações). */
   note?: string;
 };
 
 const MAX_NOTE_LENGTH = 2000;
+
+/** Por que o código não serve, ou null. Uma cancelada não segura o código: a reserva pode ser lançada de novo. */
+export function reservationCodeError(db: Db, channelId: number, code: string, reservationId?: number): string | null {
+  if (!code) return null;
+  if (code.length > MAX_EXTERNAL_ID) return `O código da reserva pode ter no máximo ${MAX_EXTERNAL_ID} caracteres.`;
+  const other = db
+    .select()
+    .from(reservation)
+    .where(and(eq(reservation.channelId, channelId), eq(reservation.externalCode, code), eq(reservation.state, "confirmed")))
+    .all()
+    .find((r) => r.id !== reservationId);
+  return other ? `O código ${code} já está na reserva de ${other.checkIn.split("-").reverse().join("/")} desse canal.` : null;
+}
 
 export function createReservation(db: Db, actor: Actor, d: ReservationData, now = new Date()): { ok: true; id: number; warning?: string } | Failure {
   if (!can(actor.role, "reservation", "write")) return noPermission;
@@ -242,6 +301,10 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   if (!db.select().from(channel).where(eq(channel.id, d.channelId)).get()) return invalid("Escolha um canal.");
   if (!channelsByProperty(db, [prop.id])[prop.id].includes(d.channelId)) return invalid("Esse imóvel não usa esse canal.");
   if (d.grossAmountCents !== null && (!Number.isInteger(d.grossAmountCents) || d.grossAmountCents < 0)) return invalid("Informe um valor válido.");
+
+  const externalCode = normalizeReservationCode(d.externalCode ?? "");
+  const codeError = reservationCodeError(db, d.channelId, externalCode);
+  if (codeError) return invalid(codeError);
 
   // Cliente: existente (precisa poder ler clientes) ou novo (precisa poder gravar clientes).
   const warnings: string[] = [];
@@ -286,7 +349,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
         : customerId;
       const created = tx
         .insert(reservation)
-        .values({ propertyId: prop.id, channelId: d.channelId, customerId: resolvedCustomerId, checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, grossAmountCents: amount, createdAt: now })
+        .values({ propertyId: prop.id, channelId: d.channelId, customerId: resolvedCustomerId, checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, externalCode, grossAmountCents: amount, createdAt: now })
         .returning()
         .get();
       if (initialNote) tx.insert(note).values({ reservationId: created.id, text: initialNote, authorId: actor.id, createdAt: now }).run();

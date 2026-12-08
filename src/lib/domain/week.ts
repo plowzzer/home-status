@@ -32,6 +32,8 @@ export type AgendaEvent =
       time: string;
       incomplete: boolean;
     }
+  /** Quem já chegou e ainda não sai. Só entra no dia de hoje, para não repetir a estadia em todos os dias. */
+  | { kind: "stay"; reservationId: number; propertyName: string; channel: string; customerName?: string; checkOut: DateString; time: string }
   | { kind: "block"; blockId: number; propertyName: string; reason: string; lastNight: DateString };
 
 export type AgendaDay = { date: DateString; events: AgendaEvent[] };
@@ -84,7 +86,7 @@ export function formatHour(time: string): string {
   return m === "00" ? `${Number(h)}h` : `${Number(h)}h${m}`;
 }
 
-const ORDER = { departure: 0, arrival: 1, block: 2 } as const;
+const ORDER = { departure: 0, arrival: 1, stay: 2, block: 3 } as const;
 
 export function buildWeek(input: {
   today: DateString;
@@ -123,6 +125,9 @@ export function buildWeek(input: {
           time: p.checkInTime,
           incomplete: r.missing.customer || r.missing.amount,
         });
+      }
+      if (date === today && r.checkIn < date && date < r.checkOut) {
+        events.push({ kind: "stay", reservationId: r.id, propertyName: p.name, channel: r.channel, customerName: r.customerName, checkOut: r.checkOut, time: p.checkOutTime });
       }
     }
     for (const b of liveBlocks) {

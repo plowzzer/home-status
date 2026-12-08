@@ -2,13 +2,13 @@ import { ChannelIcon } from "@/components/channel-icon";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Ban, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
+import { Ban, Hash, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { channelIconsByName, todayOf } from "@/lib/calendar/service";
 import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
 import { CopyButton } from "@/app/access/copy-button";
-import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction } from "@/app/reservation-actions/actions";
+import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction, setReservationCodeAction } from "@/app/reservation-actions/actions";
 import { CustomerPicker } from "@/components/customer-picker";
 import { Button } from "@/components/ui/button";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
@@ -63,6 +63,25 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
               {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
               {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
             </p>
+            <div className="flex flex-wrap items-center gap-2">
+              {r.externalCode ? (
+                <>
+                  <span>
+                    Código da reserva: <b>{r.externalCode}</b>
+                  </span>
+                  <CopyButton text={r.externalCode} />
+                </>
+              ) : null}
+              {can(role, "reservation", "write") ? (
+                <FormDrawer trigger={<><Hash aria-hidden /> {r.externalCode ? "Alterar código" : "Informar código da reserva"}</>} title="Código da reserva" description={`O código que o ${r.channel} dá a esta reserva.`} variant="outline" size="sm">
+                  <Form action={setReservationCodeAction.bind(null, r.id)} buttonLabel="Salvar código">
+                    <Field label="Código" hint="Em branco: apaga.">
+                      <TextInput name="external_code" defaultValue={r.externalCode} maxLength={60} autoComplete="off" />
+                    </Field>
+                  </Form>
+                </FormDrawer>
+              ) : null}
+            </div>
             <Link href={`/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}`} className="text-primary w-fit font-semibold underline-offset-4 hover:underline">
               Ver no calendário
             </Link>

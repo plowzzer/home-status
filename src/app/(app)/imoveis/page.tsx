@@ -9,13 +9,15 @@ import { FormDrawer } from "@/components/form-drawer";
 import { NumberField } from "@/components/number-field";
 import { createAdjustmentAction, createPropertyAction, removeAdjustmentAction, togglePropertyAction, updatePropertyAction } from "@/app/calendar-actions/actions";
 import { can, type Role } from "@/lib/access/policies";
-import { listAdjustments, listProperties, reservationChannels, todayOf, type ReservationChannel, type VisibleProperty } from "@/lib/calendar/service";
+import { listAdjustments, listingsByProperty, listProperties, reservationChannels, todayOf, type ReservationChannel, type VisibleProperty } from "@/lib/calendar/service";
 import { ChannelIcon } from "@/components/channel-icon";
 import { listPriceRules, type PriceRuleView } from "@/lib/pricing/service";
 import { coversByProperty } from "@/lib/photos/service";
 import { getSheet } from "@/lib/property-sheet/service";
 import { formatCount, type SheetInfo } from "@/lib/domain/property-sheet";
 import { PriceRules } from "./price-rules";
+import { hasListings } from "@/lib/domain/external-ids";
+import { Listings } from "@/components/listings";
 import { requireAccess } from "@/lib/access/session";
 import { centsToField, formatCurrency } from "@/lib/domain/money";
 import type { Adjustment } from "@/lib/domain/prices";
@@ -33,7 +35,7 @@ export default function Properties() {
   );
 }
 
-function PropertyFields({ i, withPrice, channels }: { i?: VisibleProperty; withPrice: boolean; channels: ReservationChannel[] }) {
+function PropertyFields({ i, withPrice, channels, listings = {} }: { i?: VisibleProperty; withPrice: boolean; channels: ReservationChannel[]; listings?: Record<number, string> }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2">
@@ -63,6 +65,13 @@ function PropertyFields({ i, withPrice, channels }: { i?: VisibleProperty; withP
           </label>
         ))}
       </fieldset>
+      {channels.filter((c) => hasListings(c.icon)).map((c) => (
+        <div key={c.id} className="sm:col-span-2">
+          <Field label={`ID do anúncio no ${c.name} (opcional)`} hint={c.icon === "airbnb" ? "O número depois de /rooms/. Pode colar o endereço inteiro." : undefined}>
+            <TextInput name={`listing:${c.id}`} defaultValue={listings[c.id] ?? ""} autoComplete="off" />
+          </Field>
+        </div>
+      ))}
     </div>
   );
 }
@@ -176,6 +185,7 @@ async function Content() {
   const rulesByProperty = new Map<number, PriceRuleView[]>();
   const today = todayOf(new Date());
   const channels = reservationChannels(db);
+  const listings = listingsByProperty(db, u);
   const covers = coversByProperty(db, u, properties.map((i) => i.id));
   if (withPrice) {
     for (const i of properties) {
@@ -234,6 +244,7 @@ async function Content() {
                       Check-in {i.defaultCheckinTime} · check-out {i.defaultCheckoutTime}
                       {i.basePriceCents !== undefined ? ` · ${formatCurrency(i.basePriceCents)} a noite` : ""}
                     </p>
+                    <Listings channels={channels} listings={listings[i.id]} />
                     {sheet.ok ? <Basics info={sheet.info} /> : null}
                   </div>
                 </div>
@@ -245,7 +256,7 @@ async function Content() {
                     <>
                       <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar ${i.name}`} variant="outline" size="sm">
                         <Form action={updatePropertyAction.bind(null, i.id)} buttonLabel="Salvar alterações">
-                          <PropertyFields i={i} withPrice={withPrice} channels={channels} />
+                          <PropertyFields i={i} withPrice={withPrice} channels={channels} listings={listings[i.id]} />
                         </Form>
                       </FormDrawer>
                       <form action={togglePropertyAction.bind(null, i.id, !i.active)} className="ml-auto">

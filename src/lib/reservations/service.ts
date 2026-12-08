@@ -2,8 +2,9 @@ import { asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { note, channel, customer, property, reservation, user } from "@/db/schema";
 import { can } from "@/lib/access/policies";
-import { listProperties, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
+import { listProperties, reservationCodeError, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
 import type { DateString } from "@/lib/domain/dates";
+import { normalizeReservationCode } from "@/lib/domain/external-ids";
 import type { Canceller } from "@/lib/domain/cancellation";
 import { guestListText, type Person } from "@/lib/domain/guests";
 import { fillTemplate, reservationValues } from "@/lib/domain/messages";
@@ -26,6 +27,8 @@ export type ReservationDetail = {
   checkOut: DateString;
   guests: number;
   cancelled: boolean;
+  /** Código que o Canal deu à reserva; vazio = não informado. */
+  externalCode: string;
   /** Equipe vê só o nome do cliente. */
   customer?: { id: number; name: string };
   /** Dados do cliente além do nome: só quem pode ler clientes. */
@@ -74,6 +77,7 @@ export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: tr
     checkOut: r.checkOut,
     guests: r.guests,
     cancelled: r.state === "cancelled",
+    externalCode: r.externalCode,
   };
   if (withAmount) {
     d.grossAmountCents = r.grossAmountCents;
@@ -139,6 +143,17 @@ export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: tr
     }
   }
   return { ok: true, reservation: d };
+}
+
+export function setReservationCode(db: Db, actor: Actor, id: number, input: string): { ok: true } | Failure {
+  if (!can(actor.role, "reservation", "write")) return noPermission;
+  const r = db.select().from(reservation).where(eq(reservation.id, id)).get();
+  if (!r || !visibleProperty(db, actor, r.propertyId)) return notFound("Reserva");
+  const code = normalizeReservationCode(input);
+  const error = reservationCodeError(db, r.channelId, code, id);
+  if (error) return invalid(error);
+  db.update(reservation).set({ externalCode: code }).where(eq(reservation.id, id)).run();
+  return { ok: true };
 }
 
 export function addNote(db: Db, actor: Actor, reservationId: number, text: string, now = new Date()): { ok: true; id: number } | Failure {
