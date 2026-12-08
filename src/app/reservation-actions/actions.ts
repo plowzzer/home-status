@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { getDb } from "@/db/client";
 import { parseCurrency } from "@/lib/domain/money";
 import { requireUser } from "@/lib/access/session";
@@ -138,11 +139,17 @@ export async function createTemplateAction(_: FormState, d: FormData): Promise<F
     title: text(d, "title"),
     text: text(d, "text"),
   });
-  return response(r, "Modelo criado.");
+  // Os campos desconhecidos já são avisados na própria tela, enquanto se escreve.
+  if (!r.ok) return { error: r.message };
+  revalidatePath("/", "layout");
+  redirect("/modelos");
 }
 
 export async function updateTemplateAction(id: number, _: FormState, d: FormData): Promise<FormState> {
-  return response(messages.updateTemplate(getDb(), await actor(), id, { title: text(d, "title"), text: text(d, "text") }), "Modelo atualizado.");
+  const r = messages.updateTemplate(getDb(), await actor(), id, { title: text(d, "title"), text: text(d, "text") });
+  if (!r.ok) return { error: r.message };
+  revalidatePath("/", "layout");
+  redirect("/modelos");
 }
 
 export async function removeTemplateAction(id: number): Promise<void> {

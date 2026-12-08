@@ -22,3 +22,17 @@ export function maskPhone(value: string): string {
   const split = d.length === 11 ? 5 : 4;
   return `${area}${rest.slice(0, split)}-${rest.slice(split)}`;
 }
+
+const MAX_MONEY_DIGITS = 12;
+
+/**
+ * Dinheiro preenchido da direita para a esquerda, pelos centavos: "1" vira "0,01" e depois "2" vira "0,12".
+ * Com `optional`, o campo pode ficar em branco: apagar tudo esvazia, e só um "0" digitado vira "0,00".
+ */
+export function maskMoney(value: string, optional = false): string {
+  const typed = value.replace(/\D/g, "").slice(0, MAX_MONEY_DIGITS);
+  if (optional && /^(00+)?$/.test(typed)) return "";
+  const digits = typed.replace(/^0+/, "").padStart(3, "0");
+  const units = digits.slice(0, -2).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${units},${digits.slice(-2)}`;
+}

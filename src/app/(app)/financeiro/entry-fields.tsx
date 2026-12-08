@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import type { Direction } from "@/lib/domain/finance";
 import { centsToField } from "@/lib/domain/money";
+import { MoneyInput } from "@/components/money-input";
 
 export type EntryFormOptions = {
   categories: { id: number; name: string; direction: Direction; system: string | null }[];
@@ -71,7 +72,7 @@ export function EntryFields({ options, initial, lockedReservation = false }: { o
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Valor (R$)">
-          <TextInput name="amount" inputMode="decimal" placeholder="0,00" defaultValue={initial.amountCents === undefined ? "" : centsToField(initial.amountCents)} required />
+          <MoneyInput name="amount" defaultValue={initial.amountCents === undefined ? "" : centsToField(initial.amountCents)} required />
         </Field>
         <Field label="Data">
           <TextInput name="date" type="date" defaultValue={initial.date} required />

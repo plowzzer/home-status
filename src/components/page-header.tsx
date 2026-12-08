@@ -27,7 +27,7 @@ export function PageHeader({
       <Breadcrumb aria-label="Você está em" className={trail.length < 2 ? "max-md:hidden" : undefined}>
         <BreadcrumbList>
           {crumbs.map((c, i) => (
-            <Fragment key={c.label}>
+            <Fragment key={`${i}-${c.label}`}>
               {i > 0 ? <BreadcrumbSeparator /> : null}
               <BreadcrumbItem>
                 {i === crumbs.length - 1 || !c.href ? (

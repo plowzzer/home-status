@@ -23,6 +23,7 @@ import { centsToField, formatCurrency } from "@/lib/domain/money";
 import type { Adjustment } from "@/lib/domain/prices";
 import { formatDateBr, addDays } from "@/lib/domain/dates";
 import { PageHeader } from "@/components/page-header";
+import { MoneyInput } from "@/components/money-input";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -51,7 +52,7 @@ function PropertyFields({ i, withPrice, channels, listings = {} }: { i?: Visible
       </Field>
       {withPrice ? (
         <Field label="Preço-base da noite (R$)" hint="Vale quando nenhum ajuste de preço nem regra se aplica.">
-          <TextInput name="price" inputMode="decimal" defaultValue={i?.basePriceCents ? centsToField(i.basePriceCents) : ""} placeholder="350,00" required />
+          <MoneyInput name="price" defaultValue={i?.basePriceCents ? centsToField(i.basePriceCents) : ""} required />
         </Field>
       ) : null}
       <fieldset className="flex flex-col gap-2 sm:col-span-2">
@@ -95,7 +96,7 @@ function Adjustments({ propertyId, canEdit, adjustments }: { propertyId: number;
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Preço da noite (R$)">
-                  <TextInput name="price" inputMode="decimal" placeholder="450,00" required />
+                  <MoneyInput name="price" required />
                 </Field>
                 <NumberField name="minimum" label="Estadia mínima (noites)" hint="Opcional." min={1} />
               </div>
