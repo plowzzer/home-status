@@ -32,7 +32,8 @@ function parseProperty(d: FormData) {
   const price = parseCurrency(text(d, "price"));
   // O marcador separa "desmarcou todos" (erro) de um formulário que não mostra os canais.
   const channelIds = d.has("has_channels") ? d.getAll("channel").map(Number) : undefined;
-  return { name: text(d, "name"), checkinTime: text(d, "checkin"), checkoutTime: text(d, "checkout"), basePriceCents: price ?? 0, channelIds };
+  const listings = [...d.keys()].filter((k) => k.startsWith("listing:")).map((k) => ({ channelId: Number(k.slice("listing:".length)), listingId: text(d, k) }));
+  return { name: text(d, "name"), checkinTime: text(d, "checkin"), checkoutTime: text(d, "checkout"), basePriceCents: price ?? 0, channelIds, listings };
 }
 
 export async function createPropertyAction(_: FormState, d: FormData): Promise<FormState> {
@@ -79,6 +80,7 @@ export async function createReservationAction(_: FormState, d: FormData): Promis
     customerId,
     newCustomer: customerId === null && newName ? { name: newName, phone: text(d, "new_phone"), email: text(d, "new_email") } : undefined,
     note: text(d, "note"),
+    externalCode: text(d, "external_code"),
   });
   if (!r.ok) return { error: r.message };
   revalidatePath("/", "layout");

@@ -48,6 +48,22 @@ describe("buildWeek", () => {
     expect(week.days.map((d) => d.date)).toEqual(["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
   });
 
+  it("mostra hoje quem está hospedado, sem contar como chegada nem saída", () => {
+    const week = buildWeek({
+      ...base,
+      today: "2026-12-08",
+      reservations: [reservation(1, 1, "2026-12-07", "2026-12-09"), reservation(2, 2, "2026-12-08", "2026-12-10"), reservation(3, 3, "2026-12-04", "2026-12-08")],
+      blocks: [],
+    });
+    const kinds = Object.fromEntries(week.days.map((d) => [d.date, d.events.map((e) => e.kind)]));
+    expect(kinds["2026-12-08"]).toEqual(["departure", "arrival", "stay"]);
+    expect(kinds["2026-12-07"]).toEqual(["arrival"]); // só hoje ganha a linha
+    expect(kinds["2026-12-09"]).toEqual(["departure"]);
+    expect(week.days[1].events[2]).toMatchObject({ propertyName: "Casa da Praia", checkOut: "2026-12-09", time: "11:00" });
+    expect(week.counters.arrivals).toBe(2);
+    expect(week.counters.departures).toBe(3);
+  });
+
   it("conta chegadas e saídas só da semana, sem a chegada de hoje", () => {
     const week = buildWeek({
       ...base,
@@ -61,7 +77,7 @@ describe("buildWeek", () => {
     expect(week.counters.arrivals).toBe(1); // a de hoje não entra
     expect(week.counters.departures).toBe(3);
     expect(week.counters.departureDates).toEqual(["2026-12-07", "2026-12-10", "2026-12-12"]);
-    expect(week.days[0].events.map((e) => e.kind)).toEqual(["arrival"]); // mas aparece em "Hoje"
+    expect(week.days[0].events.map((e) => e.kind)).toEqual(["arrival", "stay"]); // mas aparece em "Hoje", com quem já está lá
   });
 
   it("mostra horário padrão do imóvel e ordena saídas, chegadas e bloqueios", () => {

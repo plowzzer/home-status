@@ -85,6 +85,10 @@ export async function saveStayDetailsAction(reservationId: number, _: FormState,
   return response(r, "Lista de hóspedes atualizada.");
 }
 
+export async function setReservationCodeAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {
+  return response(reservations.setReservationCode(getDb(), await actor(), reservationId, text(d, "external_code")), "Código da reserva salvo.");
+}
+
 // ---- Desistência e anotações ----
 
 export async function registerCancellationAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {

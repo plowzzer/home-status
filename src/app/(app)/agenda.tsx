@@ -28,6 +28,28 @@ function EventCard({ event, icons }: { event: AgendaEvent; icons: Record<string,
       </li>
     );
   }
+  if (event.kind === "stay") {
+    // Mais discreto que chegada e saída: não há nada a fazer, é só para saber que o imóvel está ocupado.
+    return (
+      <li className="bg-muted/60 relative flex items-center gap-3 rounded-2xl border border-dashed p-3 text-sm hover:bg-secondary">
+        <span className={`inline-flex size-8 flex-none items-center justify-center rounded-xl border ${channelClass(icons[event.channel])}`}>
+          <ChannelIcon icon={icons[event.channel]} className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate">
+            <b>Hospedado</b> ·{" "}
+            <Link href={`/reservas/${event.reservationId}`} className="font-semibold after:absolute after:inset-0 after:content-['']">
+              {event.propertyName}
+            </Link>
+          </p>
+          <p className="text-muted-foreground truncate">{event.customerName ?? `Reserva do ${event.channel}`}</p>
+          <p className="text-muted-foreground">
+            sai {weekdayName(event.checkOut)} {Number(event.checkOut.slice(8))}, até as {formatHour(event.time)}
+          </p>
+        </div>
+      </li>
+    );
+  }
   const arrival = event.kind === "arrival";
   const who = event.customerName ?? `Reserva do ${event.channel}`;
   return (

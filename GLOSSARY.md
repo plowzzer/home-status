@@ -22,6 +22,10 @@ _Avoid_: Amenidade, recurso
 Imagem de um **Imóvel**, com legenda opcional. Uma delas é a capa.
 _Avoid_: Imagem, anexo
 
+**ID do anúncio**:
+O número que um **Canal** dá ao anúncio de um **Imóvel** (no Airbnb, o que aparece depois de `/rooms/`). Um por Canal, opcional.
+_Avoid_: Listing id, código do imóvel
+
 **Preço-base**:
 O valor da noite de um **Imóvel** quando nenhum **Ajuste de preço** nem **Regra de preço** se aplica.
 _Avoid_: Tarifa, diária padrão
@@ -51,6 +55,10 @@ _Avoid_: Plataforma, fonte, origem
 **Reserva**:
 A ocupação de um **Imóvel** por noites inteiras, da data de entrada à de saída, vinda de um **Canal**. Está Confirmada, Concluída ou Cancelada.
 _Avoid_: Aluguel, booking, estadia
+
+**Código da reserva**:
+O identificador que o **Canal** dá a uma **Reserva** (no Airbnb, começa com HM). Opcional, e não se repete entre as reservas não canceladas do mesmo Canal.
+_Avoid_: ID externo, número do pedido
 
 **Reserva incompleta**:
 **Reserva** criada por um **Feed iCal** importado, que traz só as datas e fica marcada até você informar cliente e valor. Se o evento some do feed, ela vai para revisão em vez de ser cancelada sozinha.

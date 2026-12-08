@@ -128,6 +128,10 @@ export function ReservationFields({
         </p>
       ) : null}
 
+      <Field label="Código da reserva (opcional)" hint="O código que o canal mostra, como o HM… do Airbnb.">
+        <TextInput name="external_code" maxLength={60} autoComplete="off" />
+      </Field>
+
       {customerSlot}
       {noteSlot}
 

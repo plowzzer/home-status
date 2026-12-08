@@ -104,6 +104,21 @@ export const propertyDisabledChannel = sqliteTable(
   (t) => [primaryKey({ columns: [t.propertyId, t.channelId] })],
 );
 
+/** O ID que o Canal dá ao anúncio de um Imóvel (no Airbnb, o número em /rooms/…). */
+export const propertyListing = sqliteTable(
+  "property_listing",
+  {
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    channelId: integer("channel_id")
+      .notNull()
+      .references(() => channel.id),
+    listingId: text("listing_id").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.propertyId, t.channelId] })],
+);
+
 // ---- Clientes, Desistência, Anotações e Modelos (Fase 3) ----
 
 export const customer = sqliteTable(
@@ -147,6 +162,8 @@ export const reservation = sqliteTable(
     checkIn: text("check_in").notNull(),
     checkOut: text("check_out").notNull(),
     guests: integer("guests").notNull(),
+    // O código que o Canal dá à reserva (no Airbnb, HM…). Vazio = não informado.
+    externalCode: text("external_code").notNull().default(""),
     carPlate: text("car_plate").notNull().default(""),
     carModel: text("car_model").notNull().default(""),
     // O Cliente alugou mas não vai se hospedar: fica fora da Lista de hóspedes e da contagem.
