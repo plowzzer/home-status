@@ -412,6 +412,8 @@ export function updateStay(db: Db, actor: Actor, id: number, d: StayData): { ok:
   const conflict = db.transaction(
     (tx) => {
       const t = tx as unknown as Db;
+      // Relida aqui dentro: uma desistência pode ter sido registrada depois da leitura de cima.
+      if (t.select().from(reservation).where(eq(reservation.id, id)).get()?.state === "cancelled") return "cancelled" as const;
       const found = findConflict({ type: "reservation", ...range }, touchingOccupancies(t, r.propertyId, r.checkIn, d.checkOut), { type: "reservation", id });
       if (found) return found;
       tx.update(reservation).set({ checkOut: d.checkOut, grossAmountCents: gross, monthlyAmountCents: monthlyCents }).where(eq(reservation.id, id)).run();
@@ -420,6 +422,7 @@ export function updateStay(db: Db, actor: Actor, id: number, d: StayData): { ok:
     },
     { behavior: "immediate" },
   );
+  if (conflict === "cancelled") return invalid("Essa reserva está cancelada.");
   return conflict ? { ok: false, reason: "conflict", message: describeConflict(conflict) } : { ok: true };
 }
 

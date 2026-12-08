@@ -31,7 +31,8 @@ export function monthlyInstallments(checkIn: DateString, checkOut: DateString, m
 
 /**
  * A agenda depois que a saída muda de `from` para `to`. Conta meses, não datas: quem mudou um vencimento ou um valor
- * continua com ele. Saindo antes, saem as últimas; ficando mais, entram novas depois da última.
+ * continua com ele. Saindo antes, saem as últimas, mas sempre sobra uma;
+ * ficando mais, entram novas depois da última.
  */
 export function reschedule(
   current: Installment[],
@@ -40,7 +41,7 @@ export function reschedule(
 ): Installment[] {
   const sorted = [...current].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const change = monthsStarted(stay.checkIn, stay.to) - monthsStarted(stay.checkIn, stay.from);
-  if (change <= 0) return sorted.slice(0, Math.max(0, sorted.length + change));
+  if (change <= 0) return sorted.slice(0, Math.max(1, sorted.length + change));
   const last = sorted.at(-1)?.dueDate;
   if (!last) return monthlyInstallments(stay.checkIn, stay.to, monthlyCents);
   // Última no fim de um mês curto (31 que virou 28): volta ao dia da entrada.

@@ -46,13 +46,15 @@ export function StayFields({
 
   function toggle(on: boolean) {
     setMonthlyOn(on);
-    if (on) setBase({ rows: monthlyInstallments(checkIn, to, monthlyCents), from: to });
+    // Desmarcar e marcar de novo não joga fora o que foi ajustado.
+    if (on && base.rows.length === 0) setBase({ rows: monthlyInstallments(checkIn, to, monthlyCents), from: to });
   }
 
   function typeMonthly(value: string) {
     setMonthly(value);
-    // Numa reserva que está virando mensal agora, o valor do mês preenche a lista inteira.
-    if (installments.length === 0) setBase({ rows: monthlyInstallments(checkIn, to, parseCurrency(value) ?? 0), from: to });
+    // Numa reserva que está virando mensal agora, o valor do mês preenche as parcelas cujo valor não foi digitado.
+    const amountCents = parseCurrency(value) ?? 0;
+    if (installments.length === 0) edit(rows.map((r) => (r.text === undefined ? { ...r, amountCents } : r)));
   }
 
   function add() {
@@ -103,7 +105,7 @@ export function StayFields({
           <p aria-live="polite" className="bg-muted rounded-md p-3 text-sm">
             Valor bruto: <b>{formatCurrency(total)}</b> em {rows.length} {rows.length === 1 ? "parcela" : "parcelas"}
           </p>
-          {rows.length === 0 ? <input type="hidden" name="amount" value={amount} /> : null}
+          <input type="hidden" name="is_monthly" value="on" />
         </>
       ) : (
         <Field label="Valor bruto (R$)" hint={to === savedCheckOut ? undefined : "O valor não muda sozinho: confira se precisa."}>

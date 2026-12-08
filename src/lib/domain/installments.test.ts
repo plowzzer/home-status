@@ -31,6 +31,11 @@ describe("reschedule", () => {
     expect(dates(reschedule(contract, { checkIn: "2027-03-15", from: "2027-07-15", to: "2027-04-30" }, 300000))).toEqual(["2027-03-15", "2027-04-15"]);
   });
 
+  it("encurtando, não apaga a única parcela de um contrato", () => {
+    const single = [{ dueDate: "2027-03-01", amountCents: 100 }];
+    expect(reschedule(single, { checkIn: "2027-03-01", from: "2027-05-01", to: "2027-04-01" }, 100)).toEqual(single);
+  });
+
   it("ficando mais, acrescenta pelo valor do mês e não mexe no que já estava", () => {
     const edited = [{ dueDate: "2027-03-15", amountCents: 100 }, ...contract.slice(1)];
     const list = reschedule(edited, { checkIn: "2027-03-15", from: "2027-07-15", to: "2027-09-15" }, 350000);

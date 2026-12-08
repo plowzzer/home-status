@@ -35,6 +35,11 @@ describe("pagamento mensal", () => {
     ]);
   });
 
+  it("recusa um contrato com parcelas demais", () => {
+    const r = cal.createReservation(c.db, c.owner, baseReservation(c.apartmentId, "2027-01-01", "2037-02-01", { monthlyAmountCents: 100 }));
+    expect(r).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
   it("o que entra quita da mais antiga; o Recebimento à parte não quita nem abate", () => {
     receive(400000, "Aluguel");
     receive(18000, "Recebimento à parte");

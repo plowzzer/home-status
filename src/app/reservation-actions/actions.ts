@@ -91,6 +91,7 @@ export async function setReservationCodeAction(reservationId: number, _: FormSta
 
 export async function updateStayAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {
   const dates = d.getAll("due").map(String);
+  if (d.get("is_monthly") === "on" && !dates.length) return { error: "Acrescente uma parcela ou desmarque o pagamento mensal." };
   const amounts = d.getAll("due_amount").map((v) => parseCurrency(String(v)));
   if (amounts.some((a) => a === null)) return { error: "Informe o valor de cada parcela no formato 3.000,00." };
   const gross = dates.length ? 0 : parseCurrency(text(d, "amount"));

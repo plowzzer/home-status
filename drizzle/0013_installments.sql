@@ -13,4 +13,6 @@ ALTER TABLE `reservation` ADD `monthly_amount_cents` integer DEFAULT 0 NOT NULL;
 UPDATE `category` SET `system` = 'extra' WHERE `direction` = 'in' AND `system` IS NULL AND `name` = 'Recebimento à parte';
 --> statement-breakpoint
 INSERT INTO `category` (`name`, `direction`, `system`)
-  SELECT 'Recebimento à parte', 'in', 'extra' WHERE NOT EXISTS (SELECT 1 FROM `category` WHERE `system` = 'extra');
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM `category` WHERE `direction` = 'in' AND `name` = 'Recebimento à parte')
+      -- O nome já é de outra categoria do sistema (renomeada): entra com um nome que não colide.
+      THEN 'Recebimento à parte (extra)' ELSE 'Recebimento à parte' END, 'in', 'extra' WHERE NOT EXISTS (SELECT 1 FROM `category` WHERE `system` = 'extra');
