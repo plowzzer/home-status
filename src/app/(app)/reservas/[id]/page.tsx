@@ -25,6 +25,7 @@ import { Guests } from "./guests";
 import { StayFields } from "./stay-fields";
 import { Phone } from "@/components/phone";
 import { PageHeader } from "@/components/page-header";
+import { MoneyInput } from "@/components/money-input";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -198,8 +199,8 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
                 <TextInput name="date" type="date" defaultValue={today} required />
               </Field>
               {r.grossAmountCents !== undefined ? (
-                <Field label="Valor retido (R$)" hint="Em branco: nada retido.">
-                  <TextInput name="retained" inputMode="decimal" placeholder="0,00" />
+                <Field label="Valor retido (R$)" hint="0,00: nada retido.">
+                  <MoneyInput name="retained" />
                 </Field>
               ) : null}
             </Form>

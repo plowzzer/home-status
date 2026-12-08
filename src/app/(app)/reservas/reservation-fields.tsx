@@ -12,6 +12,7 @@ import type { ReservationChannel, ReservationPreview } from "@/lib/calendar/serv
 import { installmentsTotal, monthlyInstallments } from "@/lib/domain/installments";
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
 import { formatShortPeriod } from "@/lib/domain/reservation-summary";
+import { MoneyInput } from "@/components/money-input";
 
 type Preview = ReservationPreview | { error: string };
 
@@ -123,11 +124,11 @@ export function ReservationFields({
         <NumberField name="guests" label="Hóspedes" min={1} max={99} defaultValue={2} required />
         {canSeeAmounts && isMonthly ? (
           <Field label="Valor do mês (R$)">
-            <TextInput name="monthly" inputMode="decimal" required value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="0,00" />
+            <MoneyInput name="monthly" required value={monthly} onChange={(e) => setMonthly(e.target.value)} />
           </Field>
         ) : canSeeAmounts ? (
           <Field label="Valor bruto (R$)">
-            <TextInput name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={preview?.suggestion ? formatCurrency(preview.suggestion.totalCents) : "sugerido"} />
+            <MoneyInput name="amount" optional value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={preview?.suggestion ? formatCurrency(preview.suggestion.totalCents) : "sugerido"} />
           </Field>
         ) : null}
       </div>

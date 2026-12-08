@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskDocument, maskPhone } from "./masks";
+import { maskDocument, maskMoney, maskPhone } from "./masks";
 
 describe("maskDocument", () => {
   it("formata 11 dígitos como CPF", () => {
@@ -37,5 +37,33 @@ describe("maskPhone", () => {
     expect(maskPhone("+1 415 555 0000")).toBe("+1 415 555 0000");
     expect(maskPhone("11 99999-0000 / ana@x.com")).toBe("11 99999-0000 / ana@x.com");
     expect(maskPhone("5511999990000")).toBe("5511999990000");
+  });
+});
+
+describe("maskMoney", () => {
+  it("começa em 0,00 e preenche da direita para a esquerda", () => {
+    expect(maskMoney("")).toBe("0,00");
+    expect(maskMoney("0,001")).toBe("0,01");
+    expect(maskMoney("0,012")).toBe("0,12");
+    expect(maskMoney("0,123")).toBe("1,23");
+  });
+
+  it("apagar tira o último dígito", () => {
+    expect(maskMoney("1,2")).toBe("0,12");
+    expect(maskMoney("0,0")).toBe("0,00");
+  });
+
+  it("separa os milhares e aceita um valor já formatado", () => {
+    expect(maskMoney("123456789")).toBe("1.234.567,89");
+    expect(maskMoney("R$ 1.234,56")).toBe("1.234,56");
+    expect(maskMoney("350,00")).toBe("350,00");
+  });
+
+  it("opcional: fica em branco até se digitar, e dá para digitar zero", () => {
+    expect(maskMoney("", true)).toBe("");
+    expect(maskMoney("1", true)).toBe("0,01");
+    expect(maskMoney("0,0", true)).toBe("");
+    expect(maskMoney("0", true)).toBe("0,00");
+    expect(maskMoney("0,005", true)).toBe("0,05");
   });
 });

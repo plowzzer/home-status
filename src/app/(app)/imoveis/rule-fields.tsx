@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field, TextInput } from "@/components/ui/field";
 import { MONDAY_FIRST, WEEKDAY_LABELS } from "@/lib/domain/dates";
 import { parseRuleValue, previewRuleText, type RuleKind } from "@/lib/domain/price-rules";
+import { MoneyInput } from "@/components/money-input";
 
 /** Botão que marca uma opção (checkbox ou radio escondido dentro). */
 const chip = (on: boolean) =>
@@ -59,7 +60,11 @@ export function RuleFields({ basePriceCents, today, defaults }: { basePriceCents
             ] as const
           ).map(([k, label]) => (
             <label key={k} className={`${chip(kind === k)} px-5`}>
-              <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
+              <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => {
+                  // "10" por cento não é R$ 0,10: trocar o tipo recomeça o valor.
+                  setKind(k);
+                  setValue(defaults?.kind === k ? defaults.value : "");
+                }} className="sr-only" />
               {label}
             </label>
           ))}
@@ -68,9 +73,13 @@ export function RuleFields({ basePriceCents, today, defaults }: { basePriceCents
 
       <Field
         label={kind === "percent" ? "Porcentagem sobre o preço-base" : "Preço da noite (R$)"}
-        hint={kind === "percent" ? "Use um número inteiro: 10 para 10% a mais, -5 para 5% a menos." : "O valor da noite nesses dias, no formato 450,00."}
+        hint={kind === "percent" ? "Use um número inteiro: 10 para 10% a mais, -5 para 5% a menos." : "O valor da noite nesses dias."}
       >
-        <TextInput name="value" inputMode={kind === "percent" ? "numeric" : "decimal"} value={value} onChange={(e) => setValue(e.target.value)} placeholder={kind === "percent" ? "10" : "450,00"} required />
+        {kind === "percent" ? (
+          <TextInput name="value" inputMode="numeric" value={value} onChange={(e) => setValue(e.target.value)} placeholder="10" required />
+        ) : (
+          <MoneyInput name="value" value={value} onChange={(e) => setValue(e.target.value)} required />
+        )}
       </Field>
       {preview ? (
         <p role="status" className="bg-muted rounded-xl p-3 text-sm font-semibold">

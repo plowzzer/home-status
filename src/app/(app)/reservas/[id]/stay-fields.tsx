@@ -7,6 +7,7 @@ import { Field, TextInput } from "@/components/ui/field";
 import { isDate } from "@/lib/domain/dates";
 import { addMonths, installmentsTotal, monthlyInstallments, reschedule, type Installment } from "@/lib/domain/installments";
 import { centsToField, formatCurrency, parseCurrency } from "@/lib/domain/money";
+import { MoneyInput } from "@/components/money-input";
 
 /** `text` é o que foi digitado no valor; sem ele, mostra `amountCents`. */
 type Row = Installment & { text?: string };
@@ -76,16 +77,15 @@ export function StayFields({
       {isMonthly ? (
         <>
           <Field label="Valor do mês (R$)" hint="Usado nos meses que forem acrescentados.">
-            <TextInput name="monthly" inputMode="decimal" placeholder="0,00" value={monthly} onChange={(e) => typeMonthly(e.target.value)} />
+            <MoneyInput name="monthly" value={monthly} onChange={(e) => typeMonthly(e.target.value)} />
           </Field>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-semibold">Parcelas</legend>
             {rows.map((row, i) => (
               <div key={i} className="flex items-center gap-2">
                 <TextInput name="due" type="date" aria-label={`Vencimento da parcela ${i + 1}`} required value={row.dueDate} onChange={(e) => change(i, { dueDate: e.target.value })} />
-                <TextInput
+                <MoneyInput
                   name="due_amount"
-                  inputMode="decimal"
                   aria-label={`Valor da parcela ${i + 1} (R$)`}
                   required
                   value={textOf(row)}
@@ -109,7 +109,7 @@ export function StayFields({
         </>
       ) : (
         <Field label="Valor bruto (R$)" hint={to === savedCheckOut ? undefined : "O valor não muda sozinho: confira se precisa."}>
-          <TextInput name="amount" inputMode="decimal" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <MoneyInput name="amount" required value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
       )}
     </>
