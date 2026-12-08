@@ -89,6 +89,7 @@ const SYSTEM_NOTE = {
   rent: 'Usada pelo "recebi o repasse".',
   platform_fee: "O que o canal reteve antes de repassar.",
   refund: "Abate a receita e reabre o saldo da reserva.",
+  extra: "Luz, água, limpeza: conta como receita, sem abater o saldo da reserva.",
 } as const;
 
 async function Content() {

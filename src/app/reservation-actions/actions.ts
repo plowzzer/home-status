@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { parseCurrency } from "@/lib/domain/money";
 import { requireUser } from "@/lib/access/session";
 import type { Failure, Actor } from "@/lib/calendar/service";
-import { registerCancellation } from "@/lib/calendar/service";
+import { registerCancellation, updateStay } from "@/lib/calendar/service";
 import * as customers from "@/lib/customers/service";
 import * as guests from "@/lib/guests/service";
 import * as messages from "@/lib/messages/service";
@@ -87,6 +87,24 @@ export async function saveStayDetailsAction(reservationId: number, _: FormState,
 
 export async function setReservationCodeAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {
   return response(reservations.setReservationCode(getDb(), await actor(), reservationId, text(d, "external_code")), "Código da reserva salvo.");
+}
+
+export async function updateStayAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {
+  const dates = d.getAll("due").map(String);
+  if (d.get("is_monthly") === "on" && !dates.length) return { error: "Acrescente uma parcela ou desmarque o pagamento mensal." };
+  const amounts = d.getAll("due_amount").map((v) => parseCurrency(String(v)));
+  if (amounts.some((a) => a === null)) return { error: "Informe o valor de cada parcela no formato 3.000,00." };
+  const gross = dates.length ? 0 : parseCurrency(text(d, "amount"));
+  if (gross === null) return { error: "Informe o valor no formato 1.234,56." };
+  const monthly = text(d, "monthly") === "" ? 0 : parseCurrency(text(d, "monthly"));
+  if (monthly === null) return { error: "Informe o valor do mês no formato 3.000,00, ou deixe em branco." };
+  const r = updateStay(getDb(), await actor(), reservationId, {
+    checkOut: text(d, "checkOut"),
+    grossAmountCents: gross,
+    monthlyAmountCents: monthly,
+    installments: dates.map((dueDate, i) => ({ dueDate, amountCents: amounts[i] ?? 0 })),
+  });
+  return response(r, "Reserva atualizada.");
 }
 
 // ---- Desistência e anotações ----

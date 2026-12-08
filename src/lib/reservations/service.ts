@@ -1,12 +1,13 @@
 import { asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { note, channel, customer, property, reservation, user } from "@/db/schema";
+import { note, channel, customer, installment, property, reservation, user } from "@/db/schema";
 import { can } from "@/lib/access/policies";
-import { listProperties, reservationCodeError, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
+import { listProperties, reservationCodeError, todayOf, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
 import type { DateString } from "@/lib/domain/dates";
 import { normalizeReservationCode } from "@/lib/domain/external-ids";
 import type { Canceller } from "@/lib/domain/cancellation";
 import { guestListText, type Person } from "@/lib/domain/guests";
+import { allocate, type AllocatedInstallment } from "@/lib/domain/installments";
 import { fillTemplate, reservationValues } from "@/lib/domain/messages";
 import { companionsOf, previousCompanions, type Companion } from "@/lib/guests/service";
 import { listTemplates } from "@/lib/messages/service";
@@ -49,13 +50,16 @@ export type ReservationDetail = {
   grossAmountCents?: number;
   /** Quanto falta receber (negativo: veio a mais). Só para quem vê valores; os lançamentos ficam no Financeiro. */
   balanceCents?: number;
+  /** Parcelas com a situação de cada uma, e o valor do mês. Só para quem vê valores; uma Desistência não as mostra. */
+  installments?: AllocatedInstallment[];
+  monthlyAmountCents?: number;
   cancellation?: { cancelledBy: Canceller | null; date: DateString | null; retainedAmountCents?: number };
   notes?: ReservationNote[];
   /** Modelos do imóvel já preenchidos com os dados desta reserva, prontos para copiar. */
   messages?: { id: number; title: string; text: string }[];
 };
 
-export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: true; reservation: ReservationDetail } | Failure {
+export function getReservationDetail(db: Db, actor: Actor, id: number, now = new Date()): { ok: true; reservation: ReservationDetail } | Failure {
   if (!can(actor.role, "reservation", "read")) return noPermission;
   const row = db
     .select({ r: reservation, prop: property, channel: channel.name, c: customer })
@@ -82,7 +86,19 @@ export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: tr
   if (withAmount) {
     d.grossAmountCents = r.grossAmountCents;
     const balance = getReservationBalance(db, actor, r.id);
-    if (balance.ok) d.balanceCents = balance.balanceCents;
+    if (balance.ok) {
+      d.balanceCents = balance.balanceCents;
+      if (!d.cancelled) {
+        const rows = db
+          .select({ dueDate: installment.dueDate, amountCents: installment.amountCents })
+          .from(installment)
+          .where(eq(installment.reservationId, id))
+          .orderBy(asc(installment.dueDate), asc(installment.id))
+          .all();
+        d.installments = allocate(rows, r.grossAmountCents - balance.balanceCents, todayOf(now));
+        d.monthlyAmountCents = r.monthlyAmountCents;
+      }
+    }
   }
   if (c && can(actor.role, "customer_name", "read")) d.customer = { id: c.id, name: c.name };
   if (c && can(actor.role, "customer", "read")) {

@@ -28,7 +28,7 @@ export function EntryFields({ options, initial, lockedReservation = false }: { o
   const [reservationId, setReservationId] = useState(String(initial.reservationId ?? ""));
   const categories = options.categories.filter((c) => c.direction === direction);
   const system = categories.find((c) => String(c.id) === categoryId)?.system;
-  const needsReservation = system === "platform_fee" || system === "refund";
+  const needsReservation = system === "platform_fee" || system === "refund" || system === "extra";
 
   return (
     <>

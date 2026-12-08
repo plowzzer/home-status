@@ -1,12 +1,13 @@
 import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { priceAdjustment, block, channel, customer, note, property, propertyDisabledChannel, propertyListing, reservation, user, userProperty } from "@/db/schema";
+import { priceAdjustment, block, channel, customer, installment, note, property, propertyDisabledChannel, propertyListing, reservation, user, userProperty } from "@/db/schema";
 import { can, type Role } from "@/lib/access/policies";
 import { maskPhone } from "@/lib/domain/masks";
 import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { MAX_EXTERNAL_ID, normalizeReservationCode, parseListingId } from "@/lib/domain/external-ids";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
 import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, todayIn, type DateString, type Month } from "@/lib/domain/dates";
+import { addMonths, installmentsTotal, MAX_INSTALLMENTS, monthlyInstallments, validateInstallments, type Installment } from "@/lib/domain/installments";
 import { validateCancellation, type CancellationData, type Canceller } from "@/lib/domain/cancellation";
 import { formatCurrency, MAX_NIGHT_PRICE_CENTS } from "@/lib/domain/money";
 import { minimumStayAtCheckIn, nightPrice, suggestedAmount, type Adjustment } from "@/lib/domain/prices";
@@ -266,6 +267,8 @@ export type ReservationData = {
   guests: number;
   /** null: usa o valor sugerido pelo calendário. */
   grossAmountCents: number | null;
+  /** Quem paga mensal: gera as Parcelas, e o Valor bruto passa a ser a soma delas. */
+  monthlyAmountCents?: number | null;
   /** Cliente já cadastrado (opcional). */
   customerId?: number | null;
   /** Cria o Cliente junto com a Reserva, na mesma transação (opcional; vale só se não houver clienteId). */
@@ -302,6 +305,14 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   if (!channelsByProperty(db, [prop.id])[prop.id].includes(d.channelId)) return invalid("Esse imóvel não usa esse canal.");
   if (d.grossAmountCents !== null && (!Number.isInteger(d.grossAmountCents) || d.grossAmountCents < 0)) return invalid("Informe um valor válido.");
 
+  const monthly = d.monthlyAmountCents ?? 0;
+  const installments = monthly ? monthlyInstallments(d.checkIn, d.checkOut, monthly) : [];
+  if (monthly) {
+    if (!can(actor.role, "reservation_amounts", "write")) return noPermission;
+    const error = installmentsError(d.checkIn, d.checkOut, installments);
+    if (error) return invalid(error);
+  }
+
   const externalCode = normalizeReservationCode(d.externalCode ?? "");
   const codeError = reservationCodeError(db, d.channelId, externalCode);
   if (codeError) return invalid(codeError);
@@ -334,7 +345,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   }
 
   const adjustments = propertyAdjustments(db, prop.id);
-  const amount = d.grossAmountCents ?? suggestedAmount(d.checkIn, d.checkOut, prop.basePriceCents, adjustments, rulesInEffect(db, prop.id, todayOf(now)));
+  const amount = monthly ? installmentsTotal(installments) : d.grossAmountCents ?? suggestedAmount(d.checkIn, d.checkOut, prop.basePriceCents, adjustments, rulesInEffect(db, prop.id, todayOf(now)));
   const minimum = minimumStayAtCheckIn(d.checkIn, adjustments);
   const nights = nightsBetween(d.checkIn, d.checkOut);
   if (minimum !== null && nights < minimum) warnings.push(`Atenção: nessa data a estadia mínima é de ${minimum} noites.`);
@@ -349,9 +360,10 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
         : customerId;
       const created = tx
         .insert(reservation)
-        .values({ propertyId: prop.id, channelId: d.channelId, customerId: resolvedCustomerId, checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, externalCode, grossAmountCents: amount, createdAt: now })
+        .values({ propertyId: prop.id, channelId: d.channelId, customerId: resolvedCustomerId, checkIn: d.checkIn, checkOut: d.checkOut, guests: d.guests, externalCode, grossAmountCents: amount, monthlyAmountCents: monthly, createdAt: now })
         .returning()
         .get();
+      saveInstallments(tx as unknown as Db, created.id, installments);
       if (initialNote) tx.insert(note).values({ reservationId: created.id, text: initialNote, authorId: actor.id, createdAt: now }).run();
       return { id: created.id };
     },
@@ -359,6 +371,59 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   );
   if ("conflict" in r && r.conflict) return { ok: false, reason: "conflict", message: describeConflict(r.conflict) };
   return { ok: true, id: r.id!, ...(warnings.length ? { warning: warnings.join(" ") } : {}) };
+}
+
+function installmentsError(checkIn: DateString, checkOut: DateString, list: Installment[]): string | null {
+  if (addMonths(checkIn, MAX_INSTALLMENTS) < checkOut) return `O pagamento mensal vai até ${MAX_INSTALLMENTS} meses.`;
+  return validateInstallments(list);
+}
+
+function saveInstallments(db: Db, reservationId: number, list: Installment[]): void {
+  db.delete(installment).where(eq(installment.reservationId, reservationId)).run();
+  for (const i of list) db.insert(installment).values({ reservationId, dueDate: i.dueDate, amountCents: i.amountCents }).run();
+}
+
+export type StayData = {
+  checkOut: DateString;
+  /** Vale só quando não há Parcelas; com elas, o Valor bruto é a soma. */
+  grossAmountCents: number;
+  installments: Installment[];
+  /** O valor do mês, para a próxima vez que a estadia for estendida. */
+  monthlyAmountCents: number;
+};
+
+/** Sair antes ou ficar mais: muda a saída, o valor e as Parcelas. Entrada, imóvel e canal não mudam. */
+export function updateStay(db: Db, actor: Actor, id: number, d: StayData): { ok: true } | Failure {
+  if (!can(actor.role, "reservation", "write") || !can(actor.role, "reservation_amounts", "write")) return noPermission;
+  const r = db.select().from(reservation).where(eq(reservation.id, id)).get();
+  if (!r || !visibleProperty(db, actor, r.propertyId)) return notFound("Reserva");
+  if (r.state === "cancelled") return invalid("Essa reserva está cancelada.");
+  const range = { checkIn: r.checkIn, checkOut: d.checkOut };
+  const rangeError = validateRange(range);
+  if (rangeError) return invalid(rangeError);
+  const monthly = d.installments.length > 0;
+  const error = monthly ? installmentsError(r.checkIn, d.checkOut, d.installments) : null;
+  if (error) return invalid(error);
+  const gross = monthly ? installmentsTotal(d.installments) : d.grossAmountCents;
+  if (!Number.isInteger(gross) || gross < 0) return invalid("Informe um valor válido.");
+  const monthlyCents = monthly ? d.monthlyAmountCents || d.installments[d.installments.length - 1].amountCents : 0;
+  if (!Number.isInteger(monthlyCents) || monthlyCents < 0) return invalid("Informe um valor do mês válido.");
+
+  const conflict = db.transaction(
+    (tx) => {
+      const t = tx as unknown as Db;
+      // Relida aqui dentro: uma desistência pode ter sido registrada depois da leitura de cima.
+      if (t.select().from(reservation).where(eq(reservation.id, id)).get()?.state === "cancelled") return "cancelled" as const;
+      const found = findConflict({ type: "reservation", ...range }, touchingOccupancies(t, r.propertyId, r.checkIn, d.checkOut), { type: "reservation", id });
+      if (found) return found;
+      tx.update(reservation).set({ checkOut: d.checkOut, grossAmountCents: gross, monthlyAmountCents: monthlyCents }).where(eq(reservation.id, id)).run();
+      saveInstallments(t, id, d.installments);
+      return null;
+    },
+    { behavior: "immediate" },
+  );
+  if (conflict === "cancelled") return invalid("Essa reserva está cancelada.");
+  return conflict ? { ok: false, reason: "conflict", message: describeConflict(conflict) } : { ok: true };
 }
 
 export type ReservationPreview = {

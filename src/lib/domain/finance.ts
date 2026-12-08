@@ -9,8 +9,8 @@ import { isDate, type DateString } from "./dates";
 export const DIRECTIONS = ["in", "out"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 
-/** Categorias que as contas conhecem: a do repasse, a da Taxa da plataforma e a da devolução ao hóspede. */
-export const SYSTEM_CATEGORIES = ["rent", "platform_fee", "refund"] as const;
+/** Categorias que as contas conhecem: repasse, Taxa da plataforma, devolução ao hóspede e Recebimento à parte. */
+export const SYSTEM_CATEGORIES = ["rent", "platform_fee", "refund", "extra"] as const;
 export type SystemCategory = (typeof SYSTEM_CATEGORIES)[number];
 
 /** Um Lançamento, só com o que as contas precisam. O valor é sempre positivo; o sentido vem de `direction`. */
@@ -26,6 +26,7 @@ function sum(lines: Line[], match: (l: Line) => boolean): number {
 const isIncome = (l: Line) => l.direction === "in";
 const isFee = (l: Line) => l.system === "platform_fee";
 const isRefund = (l: Line) => l.system === "refund";
+const isExtra = (l: Line) => l.system === "extra";
 const isExpense = (l: Line) => l.direction === "out" && !isRefund(l);
 
 // ---------- saldo da Reserva ----------
@@ -38,17 +39,20 @@ export type ReservationBalance = {
   receivedCents: number;
   feeCents: number;
   refundedCents: number;
+  /** Recebimentos à parte: aparecem na Reserva, mas não abatem o saldo. */
+  extraCents: number;
   /** Positivo: falta receber. Negativo: veio a mais (numa Desistência, é o que falta devolver). */
   balanceCents: number;
 };
 
-/** `lines` são os Lançamentos ligados à Reserva. Toda entrada abate; das saídas, só a taxa e a devolução. */
+/** `lines` são os Lançamentos ligados à Reserva. Toda entrada abate, menos o Recebimento à parte; das saídas, só a taxa e a devolução. */
 export function reservationBalance(reservation: ReservationAmounts, lines: Line[]): ReservationBalance {
   const dueCents = reservation.cancelled ? reservation.retainedAmountCents : reservation.grossAmountCents;
-  const receivedCents = sum(lines, isIncome);
+  const receivedCents = sum(lines, (l) => isIncome(l) && !isExtra(l));
+  const extraCents = sum(lines, isExtra);
   const feeCents = sum(lines, isFee);
   const refundedCents = sum(lines, isRefund);
-  return { dueCents, receivedCents, feeCents, refundedCents, balanceCents: dueCents - receivedCents - feeCents + refundedCents };
+  return { dueCents, receivedCents, feeCents, refundedCents, extraCents, balanceCents: dueCents - receivedCents - feeCents + refundedCents };
 }
 
 export function describeBalance(balanceCents: number, cancelled: boolean): { label: string; amountCents: number | null } {
@@ -121,7 +125,7 @@ export function validateEntry(e: EntryCheck): string | null {
   if (!isDate(e.date)) return "Informe uma data válida.";
   if (!isAmount(e.amountCents)) return "Informe um valor maior que zero.";
   if (e.note.length > MAX_ENTRY_NOTE_LENGTH) return `A observação pode ter no máximo ${MAX_ENTRY_NOTE_LENGTH} caracteres.`;
-  if ((e.system === "platform_fee" || e.system === "refund") && !e.hasReservation) return "Essa categoria precisa de uma reserva ligada.";
+  if ((e.system === "platform_fee" || e.system === "refund" || e.system === "extra") && !e.hasReservation) return "Essa categoria precisa de uma reserva ligada.";
   return null;
 }
 

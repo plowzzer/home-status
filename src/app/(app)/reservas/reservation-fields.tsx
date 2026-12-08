@@ -9,6 +9,7 @@ import { channelsUsedBy } from "@/lib/domain/channels";
 import { NumberField } from "@/components/number-field";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import type { ReservationChannel, ReservationPreview } from "@/lib/calendar/service";
+import { installmentsTotal, monthlyInstallments } from "@/lib/domain/installments";
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
 import { formatShortPeriod } from "@/lib/domain/reservation-summary";
 
@@ -41,6 +42,8 @@ export function ReservationFields({
   const [checkIn, setCheckIn] = useState("");
   const [checkOut, setCheckOut] = useState("");
   const [amount, setAmount] = useState("");
+  const [isMonthly, setMonthlyOn] = useState(false);
+  const [monthly, setMonthly] = useState("");
   const [result, setResult] = useState<{ key: string; data: Preview } | null>(null);
 
   const wrongOrder = checkIn !== "" && checkOut !== "" && checkOut <= checkIn;
@@ -62,7 +65,9 @@ export function ReservationFields({
   const data = ready && result?.key === key ? result.data : null;
   const preview = data && !("error" in data) ? data : null;
   const typed = amount.trim() === "" ? null : parseCurrency(amount);
-  const grossCents = typed ?? preview?.suggestion?.totalCents ?? null;
+  const monthlyCents = parseCurrency(monthly);
+  const installments = isMonthly && ready && monthlyCents ? monthlyInstallments(checkIn, checkOut, monthlyCents) : [];
+  const grossCents = isMonthly ? (installments.length ? installmentsTotal(installments) : null) : typed ?? preview?.suggestion?.totalCents ?? null;
   const suggestionText = preview?.suggestion
     ? preview.suggestion.perNightCents !== null
       ? `${preview.nights} ${preview.nights === 1 ? "noite" : "noites"} × ${formatCurrency(preview.suggestion.perNightCents)}`
@@ -116,16 +121,32 @@ export function ReservationFields({
 
       <div className="grid grid-cols-2 gap-3">
         <NumberField name="guests" label="Hóspedes" min={1} max={99} defaultValue={2} required />
-        {canSeeAmounts ? (
+        {canSeeAmounts && isMonthly ? (
+          <Field label="Valor do mês (R$)">
+            <TextInput name="monthly" inputMode="decimal" required value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="0,00" />
+          </Field>
+        ) : canSeeAmounts ? (
           <Field label="Valor bruto (R$)">
             <TextInput name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={preview?.suggestion ? formatCurrency(preview.suggestion.totalCents) : "sugerido"} />
           </Field>
         ) : null}
       </div>
-      {canSeeAmounts ? (
+      {canSeeAmounts && !isMonthly ? (
         <p className="text-muted-foreground -mt-2 text-xs">
           {suggestionText ? `Sugerido pelo calendário: ${suggestionText}. Você pode digitar o valor real da reserva.` : "Em branco: usa o preço do calendário."}
         </p>
+      ) : null}
+
+      {canSeeAmounts ? (
+        <label className="flex items-start gap-2 text-sm font-semibold">
+          <input type="checkbox" name="is_monthly" checked={isMonthly} onChange={(e) => setMonthlyOn(e.target.checked)} className="mt-0.5 size-4" />
+          <span>
+            Pagamento mensal
+            <span className="text-muted-foreground block text-xs font-normal">
+              Uma parcela por mês: a primeira vence na entrada, as outras no mesmo dia. Dá para ajustar depois, na reserva.
+            </span>
+          </span>
+        </label>
       ) : null}
 
       <Field label="Código da reserva (opcional)" hint="O código que o canal mostra, como o HM… do Airbnb.">
@@ -152,6 +173,14 @@ export function ReservationFields({
             <>
               <dt className="text-muted-foreground">Valor bruto</dt>
               <dd className="font-semibold">{grossCents !== null ? formatCurrency(grossCents) : "—"}</dd>
+              {installments.length ? (
+                <>
+                  <dt className="text-muted-foreground">Parcelas</dt>
+                  <dd className="font-semibold">
+                    {installments.length} de {formatCurrency(installments[0].amountCents)}
+                  </dd>
+                </>
+              ) : null}
             </>
           ) : null}
         </dl>

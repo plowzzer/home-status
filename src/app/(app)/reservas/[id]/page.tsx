@@ -2,13 +2,13 @@ import { ChannelIcon } from "@/components/channel-icon";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Ban, Hash, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
+import { Ban, CalendarCog, Hash, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { channelIconsByName, todayOf } from "@/lib/calendar/service";
 import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
 import { CopyButton } from "@/app/access/copy-button";
-import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction, setReservationCodeAction } from "@/app/reservation-actions/actions";
+import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction, setReservationCodeAction, updateStayAction } from "@/app/reservation-actions/actions";
 import { CustomerPicker } from "@/components/customer-picker";
 import { Button } from "@/components/ui/button";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
@@ -22,6 +22,7 @@ import { formatCurrency } from "@/lib/domain/money";
 import { maskDocument } from "@/lib/domain/masks";
 import { Payment } from "./payment";
 import { Guests } from "./guests";
+import { StayFields } from "./stay-fields";
 import { Phone } from "@/components/phone";
 import { PageHeader } from "@/components/page-header";
 
@@ -164,6 +165,22 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
         </section>
       ) : null}
 
+      {!r.cancelled && can(role, "reservation", "write") && r.grossAmountCents !== undefined && r.installments ? (
+        <div>
+          <FormDrawer trigger={<><CalendarCog aria-hidden /> Mudar saída ou valor</>} title="Mudar saída ou valor" description="Para quando a pessoa sai antes, fica mais ou muda o combinado." variant="outline">
+            <Form action={updateStayAction.bind(null, r.id)} buttonLabel="Salvar mudança">
+              <StayFields
+                checkIn={r.checkIn}
+                checkOut={r.checkOut}
+                grossAmountCents={r.grossAmountCents}
+                monthlyAmountCents={r.monthlyAmountCents ?? 0}
+                installments={r.installments.map(({ dueDate, amountCents }) => ({ dueDate, amountCents }))}
+              />
+            </Form>
+          </FormDrawer>
+        </div>
+      ) : null}
+
       {!r.cancelled && can(role, "cancellation", "write") ? (
         <div>
           <FormDrawer trigger={<><Ban aria-hidden /> Registrar desistência</>} title="Registrar desistência" description="A reserva fica marcada como cancelada e as datas voltam a ficar livres." variant="outline">
@@ -190,7 +207,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
         </div>
       ) : null}
 
-      {r.balanceCents !== undefined ? <Payment db={db} actor={u} reservationId={r.id} balanceCents={r.balanceCents} cancelled={r.cancelled} today={today} /> : null}
+      {r.balanceCents !== undefined ? <Payment db={db} actor={u} reservationId={r.id} balanceCents={r.balanceCents} cancelled={r.cancelled} today={today} installments={r.installments ?? []} /> : null}
 
       {r.notes ? (
         <section aria-labelledby="anotacoes" className="flex flex-col gap-3">
