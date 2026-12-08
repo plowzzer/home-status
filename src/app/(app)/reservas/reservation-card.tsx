@@ -31,14 +31,12 @@ export function ReservationCard({ reservation: r, channelIcon, showCustomer }: {
     <li className="bg-card hover:border-primary has-focus-visible:ring-ring/50 relative flex flex-col gap-3 rounded-2xl border p-4 text-sm has-focus-visible:ring-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="text-base leading-snug font-extrabold tracking-tight">
+          <h3 className={`text-base leading-snug tracking-tight ${showCustomer && !r.customer ? "text-muted-foreground font-semibold" : "font-extrabold"}`}>
             <Link href={`/reservas/${r.id}`} className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-['']">
-              {r.property.name}
+              {showCustomer ? (r.customer?.name ?? "Sem cliente") : r.property.name}
             </Link>
           </h3>
-          {showCustomer ? (
-            <p className={`text-base leading-snug ${r.customer ? "font-semibold" : "text-muted-foreground"}`}>{r.customer?.name ?? "Sem cliente"}</p>
-          ) : null}
+          {showCustomer ? <p className="text-muted-foreground text-sm">{r.property.name}</p> : null}
         </div>
         <ArrowUpRight aria-hidden className="text-muted-foreground size-5 flex-none" />
       </div>

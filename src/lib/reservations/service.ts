@@ -5,7 +5,9 @@ import { can } from "@/lib/access/policies";
 import { listProperties, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
 import type { DateString } from "@/lib/domain/dates";
 import type { Canceller } from "@/lib/domain/cancellation";
+import { guestListText, type Person } from "@/lib/domain/guests";
 import { fillTemplate, reservationValues } from "@/lib/domain/messages";
+import { companionsOf, previousCompanions, type Companion } from "@/lib/guests/service";
 import { listTemplates } from "@/lib/messages/service";
 import { getReservationBalance } from "@/lib/finance/service";
 
@@ -26,8 +28,21 @@ export type ReservationDetail = {
   cancelled: boolean;
   /** Equipe vê só o nome do cliente. */
   customer?: { id: number; name: string };
-  /** Contato, documento, observação e a marca: só quem pode ler clientes. */
-  customerDetails?: { contact: string; document: string; remarks: string; doNotAcceptAgain: boolean };
+  /** Dados do cliente além do nome: só quem pode ler clientes. */
+  customerDetails?: { phone: string; email: string; document: string; remarks: string; preferences: string; pet: string; doNotAcceptAgain: boolean };
+  /** Lista de hóspedes: Equipe também lê, com documento e nascimento. */
+  guestList?: {
+    /** O Cliente, quando há um e ele vai se hospedar. */
+    holder: Person | null;
+    companions: Companion[];
+    customerNotStaying: boolean;
+    carPlate: string;
+    carModel: string;
+    /** Texto pronto do botão "Copiar lista". */
+    text: string;
+    /** Há acompanhantes numa estadia anterior para trazer (só para quem grava). */
+    canRepeat: boolean;
+  };
   grossAmountCents?: number;
   /** Quanto falta receber (negativo: veio a mais). Só para quem vê valores; os lançamentos ficam no Financeiro. */
   balanceCents?: number;
@@ -67,7 +82,28 @@ export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: tr
   }
   if (c && can(actor.role, "customer_name", "read")) d.customer = { id: c.id, name: c.name };
   if (c && can(actor.role, "customer", "read")) {
-    d.customerDetails = { contact: c.contact, document: c.document, remarks: c.remarks, doNotAcceptAgain: c.doNotAcceptAgain };
+    d.customerDetails = { phone: c.phone, email: c.email, document: c.document, remarks: c.remarks, preferences: c.preferences, pet: c.pet, doNotAcceptAgain: c.doNotAcceptAgain };
+  }
+  const companions = companionsOf(db, r.id);
+  if (can(actor.role, "guest_list", "read")) {
+    const holder = c && !r.customerNotStaying ? { name: c.name, document: c.document, birthDate: c.birthDate } : null;
+    const car = { carPlate: r.carPlate, carModel: r.carModel };
+    d.guestList = {
+      holder,
+      companions,
+      customerNotStaying: r.customerNotStaying,
+      ...car,
+      text: guestListText({
+        propertyName: prop.name,
+        checkIn: r.checkIn,
+        checkOut: r.checkOut,
+        checkinTime: prop.defaultCheckinTime,
+        checkoutTime: prop.defaultCheckoutTime,
+        people: holder ? [holder, ...companions] : companions,
+        ...car,
+      }),
+      canRepeat: can(actor.role, "guest_list", "write") && companions.length === 0 && previousCompanions(db, actor, r.id).length > 0,
+    };
   }
   if (d.cancelled && can(actor.role, "cancellation", "read")) {
     d.cancellation = { cancelledBy: r.cancelledBy, date: r.cancellationDate };
@@ -93,6 +129,11 @@ export function getReservationDetail(db: Db, actor: Actor, id: number): { ok: tr
         checkinTime: prop.defaultCheckinTime,
         checkoutTime: prop.defaultCheckoutTime,
         guests: r.guests,
+        customer: c,
+        customerNotStaying: r.customerNotStaying,
+        companions,
+        carPlate: r.carPlate,
+        carModel: r.carModel,
       });
       d.messages = templates.templates.map((m) => ({ id: m.id, title: m.title, text: fillTemplate(m.text, values) }));
     }

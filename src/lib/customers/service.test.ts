@@ -14,11 +14,11 @@ beforeEach(() => {
 describe("cadastro de clientes", () => {
   it("Dono e Gestor cadastram e editam; Equipe não", () => {
     const id = ok(s.createCustomer(c.db, c.manager, dataCustomer("Maria Souza"))).id;
-    ok(s.updateCustomer(c.db, c.owner, id, dataCustomer("Maria S. Lima", { contact: "maria@x.com" })));
+    ok(s.updateCustomer(c.db, c.owner, id, dataCustomer("Maria S. Lima", { email: "maria@x.com" })));
     expect(s.createCustomer(c.db, c.staff, dataCustomer("X"))).toMatchObject({ ok: false, reason: "no_permission" });
     expect(s.updateCustomer(c.db, c.staff, id, dataCustomer("Y"))).toMatchObject({ ok: false, reason: "no_permission" });
     const profile = ok(s.customerProfile(c.db, c.owner, id));
-    expect(profile.customer).toMatchObject({ name: "Maria S. Lima", contact: "maria@x.com" });
+    expect(profile.customer).toMatchObject({ name: "Maria S. Lima", email: "maria@x.com" });
   });
 
   it("valida nome obrigatório e tamanhos", () => {
@@ -115,9 +115,9 @@ describe("cliente ligado à reserva", () => {
   });
 
   it("cria o cliente novo junto com a reserva", () => {
-    const r = ok(cal.createReservation(c.db, c.owner, baseReservation(c.houseId, "2026-12-10", "2026-12-12", { newCustomer: { name: " Joana ", contact: "joana@x.com" } })));
+    const r = ok(cal.createReservation(c.db, c.owner, baseReservation(c.houseId, "2026-12-10", "2026-12-12", { newCustomer: { name: " Joana ", email: "joana@x.com" } })));
     const row = c.db.select().from(reservation).where(eq(reservation.id, r.id)).get()!;
-    expect(c.db.select().from(customer).where(eq(customer.id, row.customerId!)).get()).toMatchObject({ name: "Joana", contact: "joana@x.com" });
+    expect(c.db.select().from(customer).where(eq(customer.id, row.customerId!)).get()).toMatchObject({ name: "Joana", email: "joana@x.com" });
   });
 
   it("reserva em conflito não deixa cliente novo órfão", () => {

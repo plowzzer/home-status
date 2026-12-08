@@ -5,6 +5,7 @@ import { can } from "@/lib/access/policies";
 import { visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
 import { addDays, type DateString } from "@/lib/domain/dates";
 import { fillTemplate, reservationValues } from "@/lib/domain/messages";
+import { companionsOf } from "@/lib/guests/service";
 
 // Esteira: as Etapas de um Imóvel e onde está cada Reserva. Dono e Gestor usam; só o Dono edita as Etapas.
 
@@ -66,7 +67,7 @@ export function getBoard(db: Db, actor: Actor, propertyId: number, today: DateSt
   if (stages.length === 0) return { ok: true, stages, cards: [], closed: [] };
 
   const rows = db
-    .select({ r: reservation, card: pipelineCard, customerName: customer.name, channelName: channel.name, channelIcon: channel.icon })
+    .select({ r: reservation, card: pipelineCard, c: customer, customerName: customer.name, channelName: channel.name, channelIcon: channel.icon })
     .from(reservation)
     .innerJoin(channel, eq(channel.id, reservation.channelId))
     .leftJoin(customer, eq(customer.id, reservation.customerId))
@@ -80,7 +81,7 @@ export function getBoard(db: Db, actor: Actor, propertyId: number, today: DateSt
     : [];
   const templates = db.select().from(messageTemplate).where(eq(messageTemplate.propertyId, propertyId)).all();
 
-  const cards = open.map(({ r, card, customerName, channelName, channelIcon }): Card => {
+  const cards = open.map(({ r, card, c, customerName, channelName, channelIcon }): Card => {
     const stage = stages.find((s) => s.id === card?.stageId) ?? stages[0];
     const template = templates.find((t) => t.id === stage.templateId);
     const values = reservationValues({
@@ -91,6 +92,11 @@ export function getBoard(db: Db, actor: Actor, propertyId: number, today: DateSt
       checkinTime: property.defaultCheckinTime,
       checkoutTime: property.defaultCheckoutTime,
       guests: r.guests,
+      customer: c,
+      customerNotStaying: r.customerNotStaying,
+      companions: template ? companionsOf(db, r.id) : [],
+      carPlate: r.carPlate,
+      carModel: r.carModel,
     });
     return {
       reservationId: r.id,

@@ -77,7 +77,7 @@ export async function createReservationAction(_: FormState, d: FormData): Promis
     guests: integer(d, "guests"),
     grossAmountCents: amount,
     customerId,
-    newCustomer: customerId === null && newName ? { name: newName, contact: text(d, "new_contact") } : undefined,
+    newCustomer: customerId === null && newName ? { name: newName, phone: text(d, "new_phone"), email: text(d, "new_email") } : undefined,
     note: text(d, "note"),
   });
   if (!r.ok) return { error: r.message };

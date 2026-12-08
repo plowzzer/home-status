@@ -7,6 +7,7 @@ import { requireUser } from "@/lib/access/session";
 import type { Failure, Actor } from "@/lib/calendar/service";
 import { registerCancellation } from "@/lib/calendar/service";
 import * as customers from "@/lib/customers/service";
+import * as guests from "@/lib/guests/service";
 import * as messages from "@/lib/messages/service";
 import * as reservations from "@/lib/reservations/service";
 import type { FormState } from "@/app/access/state";
@@ -30,11 +31,10 @@ function response(r: { ok: true; warning?: string } | Failure, warning: string):
 // ---- Clientes ----
 
 function parseCustomer(d: FormData): customers.CustomerData {
+  const texts = Object.fromEntries(customers.CUSTOMER_TEXT_FIELDS.map((f) => [f, text(d, f)]));
   return {
+    ...(texts as Omit<customers.CustomerData, "name" | "doNotAcceptAgain">),
     name: text(d, "name"),
-    contact: text(d, "contact"),
-    document: text(d, "document"),
-    remarks: text(d, "remarks"),
     doNotAcceptAgain: d.get("do_not_accept") === "on",
   };
 }
@@ -52,6 +52,37 @@ export async function linkCustomerAction(reservationId: number, _: FormState, d:
   const customerId = gross === "" ? null : Number(gross);
   if (customerId !== null && !Number.isInteger(customerId)) return { error: "Escolha um cliente da lista." };
   return response(customers.linkCustomer(getDb(), await actor(), reservationId, customerId), customerId === null ? "Cliente removido da reserva." : "Cliente da reserva atualizado.");
+}
+
+// ---- Lista de hóspedes ----
+
+const parsePerson = (d: FormData) => ({ name: text(d, "name"), document: text(d, "document"), birthDate: text(d, "birthDate") });
+
+export async function addCompanionAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {
+  return response(guests.addCompanion(getDb(), await actor(), reservationId, parsePerson(d)), "Acompanhante adicionado.");
+}
+
+export async function updateCompanionAction(id: number, _: FormState, d: FormData): Promise<FormState> {
+  return response(guests.updateCompanion(getDb(), await actor(), id, parsePerson(d)), "Acompanhante atualizado.");
+}
+
+export async function removeCompanionAction(id: number): Promise<void> {
+  guests.removeCompanion(getDb(), await actor(), id);
+  revalidatePath("/", "layout");
+}
+
+export async function repeatCompanionsAction(reservationId: number): Promise<void> {
+  guests.repeatPreviousCompanions(getDb(), await actor(), reservationId);
+  revalidatePath("/", "layout");
+}
+
+export async function saveStayDetailsAction(reservationId: number, _: FormState, d: FormData): Promise<FormState> {
+  const r = guests.saveStayDetails(getDb(), await actor(), reservationId, {
+    carPlate: text(d, "car_plate"),
+    carModel: text(d, "car_model"),
+    customerNotStaying: d.get("not_staying") === "on",
+  });
+  return response(r, "Lista de hóspedes atualizada.");
 }
 
 // ---- Desistência e anotações ----

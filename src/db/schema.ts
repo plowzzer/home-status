@@ -111,8 +111,20 @@ export const customer = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
-    contact: text("contact").notNull().default(""),
+    // Texto vazio = não informado. Datas em AAAA-MM-DD.
+    phone: text("phone").notNull().default(""),
+    email: text("email").notNull().default(""),
+    address: text("address").notNull().default(""),
+    city: text("city").notNull().default(""),
     document: text("document").notNull().default(""),
+    idCard: text("id_card").notNull().default(""), // RG
+    birthDate: text("birth_date").notNull().default(""),
+    nationality: text("nationality").notNull().default(""),
+    maritalStatus: text("marital_status").notNull().default(""),
+    occupation: text("occupation").notNull().default(""),
+    howFound: text("how_found").notNull().default(""),
+    preferences: text("preferences").notNull().default(""),
+    pet: text("pet").notNull().default(""),
     remarks: text("remarks").notNull().default(""),
     doNotAcceptAgain: integer("do_not_accept_again", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
@@ -135,6 +147,10 @@ export const reservation = sqliteTable(
     checkIn: text("check_in").notNull(),
     checkOut: text("check_out").notNull(),
     guests: integer("guests").notNull(),
+    carPlate: text("car_plate").notNull().default(""),
+    carModel: text("car_model").notNull().default(""),
+    // O Cliente alugou mas não vai se hospedar: fica fora da Lista de hóspedes e da contagem.
+    customerNotStaying: integer("customer_not_staying", { mode: "boolean" }).notNull().default(false),
     grossAmountCents: integer("gross_amount_cents").notNull(),
     // "Concluída" não é gravada: deriva da data de saída.
     state: text("state", { enum: ["confirmed", "cancelled"] }).notNull().default("confirmed"),
@@ -147,6 +163,21 @@ export const reservation = sqliteTable(
     retainedAmountCents: integer("retained_amount_cents").notNull().default(0),
   },
   (t) => [index("reservation_property_check_in").on(t.propertyId, t.checkIn), index("reservation_customer").on(t.customerId)],
+);
+
+// Acompanhante: existe só dentro de uma Reserva (ADR 0006).
+export const companion = sqliteTable(
+  "companion",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    reservationId: integer("reservation_id")
+      .notNull()
+      .references(() => reservation.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    document: text("document").notNull().default(""),
+    birthDate: text("birth_date").notNull().default(""),
+  },
+  (t) => [index("companion_reservation").on(t.reservationId)],
 );
 
 export const note = sqliteTable(

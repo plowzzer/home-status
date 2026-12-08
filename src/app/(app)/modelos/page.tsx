@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Braces, Pencil, Plus, Trash2 } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Form } from "@/app/access/form";
 import { createTemplateAction, removeTemplateAction, updateTemplateAction } from "@/app/reservation-actions/actions";
@@ -39,6 +39,24 @@ function TemplateFields({ template }: { template?: MessageTemplate }) {
   );
 }
 
+function AvailableFields() {
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      <p className="text-muted-foreground">Escreva o campo entre chaves e ele é trocado pelos dados da reserva. Exemplo: Olá, {"{nome}"}! Sua entrada é {"{entrada}"} às {"{checkin}"}.</p>
+      <dl className="flex flex-col gap-3">
+        {TEMPLATE_FIELDS.map((c) => (
+          <div key={c.key}>
+            <dt>
+              <code className="font-semibold">{`{${c.key}}`}</code>
+            </dt>
+            <dd className="text-muted-foreground">{c.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 async function Content() {
   const u = await requireAccess("message");
   const role = u.role as Role;
@@ -49,24 +67,21 @@ async function Content() {
   const templates = result.ok ? result.templates : [];
   return (
     <div className="flex flex-col gap-8">
-      <PageHeader title="Modelos de mensagem" trail={[{ label: "Modelos de mensagem" }]} />
-
-      <section aria-labelledby="campos" className="bg-card flex flex-col gap-2 rounded-lg border p-4 text-sm">
-        <h2 id="campos" className="font-bold">
-          Campos disponíveis
-        </h2>
-        <p className="text-muted-foreground">Escreva o campo entre chaves e ele é trocado pelos dados da reserva. Exemplo: Olá, {"{nome}"}! Sua entrada é {"{entrada}"} às {"{checkin}"}.</p>
-        <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[8rem_1fr]">
-          {TEMPLATE_FIELDS.map((c) => (
-            <div key={c.key} className="contents">
-              <dt>
-                <code>{`{${c.key}}`}</code>
-              </dt>
-              <dd className="text-muted-foreground">{c.description}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
+      <PageHeader
+        title="Modelos de mensagem"
+        trail={[{ label: "Modelos de mensagem" }]}
+        actions={[
+          {
+            label: "Campos disponíveis",
+            icon: <Braces aria-hidden />,
+            element: (
+              <FormDrawer trigger={<><Braces aria-hidden /> Campos disponíveis</>} title="Campos disponíveis" variant="outline">
+                <AvailableFields />
+              </FormDrawer>
+            ),
+          },
+        ]}
+      />
 
       {properties.length === 0 ? <p className="text-muted-foreground text-sm">Cadastre um imóvel para criar modelos.</p> : null}
 

@@ -19,7 +19,10 @@ import { getReservationDetail } from "@/lib/reservations/service";
 import { CANCELLERS, CANCELLER_LABEL } from "@/lib/domain/cancellation";
 import { formatDateBr, nightsBetween } from "@/lib/domain/dates";
 import { formatCurrency } from "@/lib/domain/money";
+import { maskDocument } from "@/lib/domain/masks";
 import { Payment } from "./payment";
+import { Guests } from "./guests";
+import { Phone } from "@/components/phone";
 import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
@@ -87,12 +90,28 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
         )}
         {r.customerDetails ? (
           <dl className="grid gap-1 text-sm sm:grid-cols-[8rem_1fr]">
-            <dt className="text-muted-foreground">Contato</dt>
-            <dd>{r.customerDetails.contact || "—"}</dd>
+            <dt className="text-muted-foreground">Telefone</dt>
+            <dd>
+              <Phone phone={r.customerDetails.phone} />
+            </dd>
+            <dt className="text-muted-foreground">E-mail</dt>
+            <dd>{r.customerDetails.email || "—"}</dd>
             <dt className="text-muted-foreground">Documento</dt>
-            <dd>{r.customerDetails.document || "—"}</dd>
+            <dd>{maskDocument(r.customerDetails.document) || "—"}</dd>
             <dt className="text-muted-foreground">Observação</dt>
             <dd className="whitespace-pre-wrap">{r.customerDetails.remarks || "—"}</dd>
+            {r.customerDetails.preferences ? (
+              <>
+                <dt className="text-muted-foreground">Preferências</dt>
+                <dd className="whitespace-pre-wrap">{r.customerDetails.preferences}</dd>
+              </>
+            ) : null}
+            {r.customerDetails.pet ? (
+              <>
+                <dt className="text-muted-foreground">Pet</dt>
+                <dd>{r.customerDetails.pet}</dd>
+              </>
+            ) : null}
             {r.customerDetails.doNotAcceptAgain ? (
               <dd className="text-destructive font-semibold sm:col-span-2">Marcado como &ldquo;não aceitar de novo&rdquo;.</dd>
             ) : null}
@@ -108,6 +127,10 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
           </div>
         ) : null}
       </section>
+
+      {r.guestList ? (
+        <Guests reservationId={r.id} checkIn={r.checkIn} list={r.guestList} hasCustomer={Boolean(r.customer)} cancelled={r.cancelled} canEdit={can(role, "guest_list", "write")} />
+      ) : null}
 
       {r.cancellation ? (
         <section aria-labelledby="desistencia" className="bg-card flex flex-col gap-1 rounded-lg border p-4 text-sm">

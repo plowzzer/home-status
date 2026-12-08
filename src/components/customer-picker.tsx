@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { TriangleAlert, UserPlus, X } from "lucide-react";
+import { MaskedInput } from "@/components/masked-input";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import { matchesName } from "@/lib/domain/search";
@@ -12,7 +13,7 @@ const MAX_SUGGESTIONS = 6;
 
 /**
  * Escolhe o Cliente de uma reserva: busca por nome entre os cadastrados ou cria um novo na hora.
- * Não detecta duplicados sozinho: quem decide é você. Envia "cliente" (id) ou "novo_nome"/"novo_contato".
+ * Não detecta duplicados sozinho: quem decide é você. Envia "customer" (id) ou "new_name"/"new_phone"/"new_email".
  * Recebe só id, nome e a marca: contato e documento nunca vão para o navegador aqui.
  */
 export function CustomerPicker({ options, initial = null, allowNew = true }: { options: Option[]; initial?: number | null; allowNew?: boolean }) {
@@ -50,8 +51,11 @@ export function CustomerPicker({ options, initial = null, allowNew = true }: { o
         <Field label="Nome">
           <TextInput name="new_name" defaultValue={search} maxLength={120} required autoFocus />
         </Field>
-        <Field label="Contato (opcional)">
-          <TextInput name="new_contact" maxLength={200} placeholder="Telefone ou e-mail" />
+        <Field label="Telefone (opcional)">
+          <MaskedInput mask="phone" name="new_phone" type="tel" maxLength={200} />
+        </Field>
+        <Field label="E-mail (opcional)">
+          <TextInput name="new_email" inputMode="email" maxLength={200} />
         </Field>
       </div>
     );

@@ -11,6 +11,7 @@ const EXPECTED: Record<string, [owner: string, manager: string, staff: string]> 
   prices: ["rw", "rw", ""],
   property: ["rw", "r", "r"],
   customer_name: ["rw", "rw", "r"],
+  guest_list: ["rw", "rw", "r"],
   customer: ["rw", "rw", ""],
   cancellation: ["rw", "rw", ""],
   note: ["rw", "rw", ""],

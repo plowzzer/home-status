@@ -1,4 +1,5 @@
 import { ChannelIcon } from "@/components/channel-icon";
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil, Plus, Search, TriangleAlert } from "lucide-react";
@@ -11,7 +12,10 @@ import { Button } from "@/components/ui/button";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
 import { channelIconsByName, listProperties, reservationChannels } from "@/lib/calendar/service";
-import { customerOptions, customerProfile, listCustomers } from "@/lib/customers/service";
+import { customerOptions, customerProfile, listCustomers, type Customer } from "@/lib/customers/service";
+import { formatDateBr } from "@/lib/domain/dates";
+import { maskDocument } from "@/lib/domain/masks";
+import { Phone } from "@/components/phone";
 import { CANCELLER_LABEL } from "@/lib/domain/cancellation";
 import { formatCurrency } from "@/lib/domain/money";
 import { formatShortPeriod } from "@/lib/domain/reservation-summary";
@@ -20,6 +24,23 @@ import { CustomerFields } from "./customer-fields";
 import { PageHeader } from "@/components/page-header";
 
 const card = "bg-card rounded-2xl border shadow-sm";
+
+/** Os dados que só aparecem na ficha quando preenchidos. */
+function extraDetails(c: Customer): [string, string][] {
+  const rows: [string, string][] = [
+    ["RG", c.idCard],
+    ["Nascimento", c.birthDate && formatDateBr(c.birthDate)],
+    ["Nacionalidade", c.nationality],
+    ["Estado civil", c.maritalStatus],
+    ["Profissão", c.occupation],
+    ["Endereço", c.address],
+    ["Cidade", c.city],
+    ["Como conheceu", c.howFound],
+    ["Preferências", c.preferences],
+    ["Pet", c.pet],
+  ];
+  return rows.filter(([, value]) => value);
+}
 
 /**
  * Clientes em lista e detalhe lado a lado: busca e lista à esquerda, a ficha do selecionado à direita.
@@ -64,13 +85,13 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
         <section className={`${card} overflow-hidden`} aria-label="Lista de clientes">
           <form role="search" className="flex gap-2 p-3">
             <label className="relative flex-1">
-              <span className="sr-only">Buscar cliente</span>
+              <span className="sr-only">Buscar por cliente ou acompanhante</span>
               <Search aria-hidden className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2" />
               <input
                 type="search"
                 name="q"
                 defaultValue={search}
-                placeholder="Buscar cliente"
+                placeholder="Cliente ou acompanhante"
                 className="border-input bg-card focus-visible:ring-ring/40 h-11 w-full rounded-md border pr-3 pl-9 text-sm outline-none focus-visible:ring-4"
               />
             </label>
@@ -79,7 +100,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
             </Button>
           </form>
           {customers.length === 0 ? (
-            <p className="text-muted-foreground border-t p-4 text-sm">{search ? "Nenhum cliente com esse nome." : "Nenhum cliente cadastrado ainda."}</p>
+            <p className="text-muted-foreground border-t p-4 text-sm">{search ? "Nenhum cliente ou acompanhante com esse nome." : "Nenhum cliente cadastrado ainda."}</p>
           ) : (
             <ul>
               {customers.map((c) => {
@@ -99,6 +120,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
                         {c.topChannel ? `${c.topChannel} · ` : ""}
                         {c.stays} {c.stays === 1 ? "estadia" : "estadias"}
                       </span>
+                      {c.companionMatch ? <span className="text-muted-foreground text-[13px]">Acompanhante: {c.companionMatch}</span> : null}
                     </Link>
                   </li>
                 );
@@ -130,10 +152,20 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
                   "—"
                 )}
               </dd>
-              <dt className="text-muted-foreground">Contato</dt>
-              <dd>{detail.customer.contact || "—"}</dd>
+              <dt className="text-muted-foreground">Telefone</dt>
+              <dd>
+                <Phone phone={detail.customer.phone} />
+              </dd>
+              <dt className="text-muted-foreground">E-mail</dt>
+              <dd className="break-all">{detail.customer.email || "—"}</dd>
               <dt className="text-muted-foreground">Documento</dt>
-              <dd>{detail.customer.document || "—"}</dd>
+              <dd>{maskDocument(detail.customer.document) || "—"}</dd>
+              {extraDetails(detail.customer).map(([label, value]) => (
+                <Fragment key={label}>
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="whitespace-pre-wrap">{value}</dd>
+                </Fragment>
+              ))}
               <dt className="text-muted-foreground">Observações</dt>
               <dd className="whitespace-pre-wrap">{detail.customer.remarks || "—"}</dd>
             </dl>
@@ -155,6 +187,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
                         {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
                         {r.cancelled ? " · cancelada" : ""}
                       </p>
+                      {r.companions.length ? <p className="text-muted-foreground">Com {r.companions.join(", ")}</p> : null}
                       {r.cancellation ? (
                         <p className="text-muted-foreground">
                           Desistência: {r.cancellation.cancelledBy ? CANCELLER_LABEL[r.cancellation.cancelledBy] : "—"}
