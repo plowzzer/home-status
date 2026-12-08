@@ -31,6 +31,17 @@ describe("acompanhantes", () => {
     expect(guests(id)).toBe(3);
   });
 
+  it("o número de hóspedes pode ser corrigido, sem ficar menor que a lista", () => {
+    const car = { carPlate: "", carModel: "", customerNotStaying: false };
+    ok(s.saveStayDetails(c.db, c.owner, id, { ...car, guests: 1 }));
+    expect(guests(id)).toBe(1);
+    ok(s.addCompanion(c.db, c.owner, id, person("João")));
+    expect(s.saveStayDetails(c.db, c.owner, id, { ...car, guests: 1 }).ok).toBe(false);
+    expect(s.saveStayDetails(c.db, c.owner, id, { ...car, guests: 0 }).ok).toBe(false);
+    ok(s.saveStayDetails(c.db, c.owner, id, { ...car, guests: 4 }));
+    expect(guests(id)).toBe(4);
+  });
+
   it("Cliente que não vai se hospedar sai da lista e da contagem", () => {
     ok(s.saveStayDetails(c.db, c.owner, id, { carPlate: " abc1d23 ", carModel: "Onix", customerNotStaying: true }));
     ok(s.addCompanion(c.db, c.owner, id, person("Pai")));

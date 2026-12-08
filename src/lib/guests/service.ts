@@ -82,7 +82,13 @@ export function removeCompanion(db: Db, actor: Actor, id: number): { ok: true } 
   return { ok: true };
 }
 
-export type StayDetails = { carPlate: string; carModel: string; customerNotStaying: boolean };
+export type StayDetails = {
+  carPlate: string;
+  carModel: string;
+  customerNotStaying: boolean;
+  /** O número de hóspedes da Reserva. Ausente = não mexer. */
+  guests?: number;
+};
 
 export function saveStayDetails(db: Db, actor: Actor, reservationId: number, d: StayDetails): { ok: true } | Failure {
   const found = editableReservation(db, actor, reservationId);
@@ -91,8 +97,15 @@ export function saveStayDetails(db: Db, actor: Actor, reservationId: number, d: 
   const carModel = d.carModel.trim();
   if (carPlate.length > LIMITS.carPlate) return invalid(`A placa pode ter no máximo ${LIMITS.carPlate} caracteres.`);
   if (carModel.length > LIMITS.carModel) return invalid(`O modelo do carro pode ter no máximo ${LIMITS.carModel} caracteres.`);
+  // Só quando a pessoa mudou o número: mantido como estava, ele ainda sobe sozinho se o titular voltar para a lista.
+  const guests = d.guests === found.r.guests ? undefined : d.guests;
+  if (guests !== undefined) {
+    if (!Number.isInteger(guests) || guests < 1 || guests > 99) return invalid("Informe o número de hóspedes (1 a 99).");
+    const named = headcount({ hasCustomer: found.r.customerId !== null, customerNotStaying: d.customerNotStaying, companions: companionsOf(db, reservationId).length });
+    if (guests < named) return invalid(`A lista já tem ${named} pessoas. Remova alguém antes de diminuir o número.`);
+  }
   db.transaction((tx) => {
-    tx.update(reservation).set({ carPlate, carModel, customerNotStaying: d.customerNotStaying }).where(eq(reservation.id, reservationId)).run();
+    tx.update(reservation).set({ carPlate, carModel, customerNotStaying: d.customerNotStaying, guests }).where(eq(reservation.id, reservationId)).run();
     raiseGuestCount(tx as unknown as Db, reservationId);
   });
   return { ok: true };
