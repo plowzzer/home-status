@@ -41,18 +41,29 @@ export async function signOut(): Promise<void> {
   jar.delete(COOKIE);
 }
 
-/** Quem está logado agora (null se ninguém). Uma consulta por requisição. */
-export const currentUser = cache(async (): Promise<PublicUser | null> => {
-  const token = (await cookies()).get(COOKIE)?.value;
+export async function sessionToken(): Promise<string> {
+  return (await cookies()).get(COOKIE)?.value ?? "";
+}
+
+/** Quem tem sessão aberta, inclusive quem ainda precisa trocar a senha. Uma consulta por requisição. */
+export const sessionUser = cache(async (): Promise<PublicUser | null> => {
+  const token = await sessionToken();
   if (!token) return null;
   // A validade da sessão depende da hora atual: isso só pode rodar a cada requisição, nunca no HTML pré-gerado.
   await io();
   return userByToken(getDb(), secret(), token);
 });
 
+/** Quem pode usar o app agora: null sem sessão ou com troca de senha pendente. É o que as rotas de API consultam. */
+export async function currentUser(): Promise<PublicUser | null> {
+  const u = await sessionUser();
+  return u && !u.mustChangePassword ? u : null;
+}
+
 /** Para páginas protegidas: sem sessão, vai para o login (ou para o primeiro acesso se o app é novo). */
 export async function requireUser(): Promise<PublicUser> {
-  const u = await currentUser();
+  const u = await sessionUser();
+  if (u?.mustChangePassword) redirect("/trocar-senha");
   if (u) return u;
   redirect(userExists(getDb()) ? "/entrar" : "/primeiro-acesso");
 }

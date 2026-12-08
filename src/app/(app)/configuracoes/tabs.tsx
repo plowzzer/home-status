@@ -6,6 +6,8 @@ import { buttonVariants } from "@/components/ui/button";
 const TABS = [
   { href: "/configuracoes/canais", label: "Canais" },
   { href: "/configuracoes/usuarios", label: "Usuários" },
+  { href: "/configuracoes/backup", label: "Backup" },
+  { href: "/conta", label: "Minha conta" },
 ] as const;
 
 export function SettingsTabs({ current, actions }: { current: (typeof TABS)[number]["href"]; actions?: HeaderAction[] }) {

@@ -162,6 +162,10 @@ _Avoid_: Conta, membro
 O nível de acesso de um **Usuário**: Dono (tudo), Gestor (opera reservas e vê valores, sem financeiro nem usuários) ou Equipe (só calendário e dados operacionais dos **Imóveis** liberados, incluindo a **Lista de hóspedes** com documentos; sem valores, contato nem os demais dados de **Cliente**).
 _Avoid_: Permissão, perfil, role
 
+**Backup**:
+Um arquivo com todas as informações do sistema, **Fotos** inclusive, que o Dono exporta e pode importar para substituir tudo.
+_Avoid_: Dump, exportação
+
 ## Relationships
 
 - Um **Imóvel** tem uma **Ficha do imóvel**, com muitas **Comodidades** e **Fotos**
