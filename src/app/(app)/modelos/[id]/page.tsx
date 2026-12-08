@@ -32,7 +32,8 @@ async function Content({ params }: Pick<PageProps<"/modelos/[id]">, "params">) {
   return (
     <div className="flex flex-col gap-8">
       <PageHeader title="Editar modelo" trail={[{ label: "Modelos de mensagem", href: "/modelos" }, { label: template.title }]} description={property?.name} />
-      <TemplateEditor key={template.id} action={updateTemplateAction.bind(null, template.id)} buttonLabel="Salvar modelo" initial={template} />
+      {/* Remonta quando o modelo muda: o aviso de campos desconhecidos parte do texto salvo. */}
+      <TemplateEditor key={`${template.id}:${template.text}`} action={updateTemplateAction.bind(null, template.id)} buttonLabel="Salvar modelo" initial={template} />
     </div>
   );
 }

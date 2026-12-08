@@ -109,7 +109,7 @@ export function StayFields({
         </>
       ) : (
         <Field label="Valor bruto (R$)" hint={to === savedCheckOut ? undefined : "O valor não muda sozinho: confira se precisa."}>
-          <MoneyInput name="amount" required value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <MoneyInput name="amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
       )}
     </>
