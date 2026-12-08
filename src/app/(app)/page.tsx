@@ -148,6 +148,38 @@ async function Content() {
             />
           </div>
 
+          <section className={card} aria-labelledby="imoveis">
+            <h2 id="imoveis" className="text-[17px] font-bold">
+              Imóveis na semana
+            </h2>
+            <p className="text-muted-foreground mt-1 mb-4 text-sm">Uma casa por noite, de {dayLabel(week.start)} a {dayLabel(addDays(week.end, -1))}.</p>
+            <div className="overflow-x-auto">
+              <div className="grid min-w-[30rem] grid-cols-[7rem_repeat(7,minmax(0,1fr))] gap-1">
+                <span />
+                {week.rows[0].cells.map(({ date }) => (
+                  <span key={date} className="text-muted-foreground pb-1 text-center text-xs font-semibold">
+                    {Number(date.slice(8))}
+                  </span>
+                ))}
+                {week.rows.map((row) => (
+                  <WeekRow key={row.property.id} row={row} icons={icons} />
+                ))}
+              </div>
+            </div>
+            <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              <span className="inline-flex items-center gap-1.5"><i className="bg-card inline-block size-3 rounded border" /> Livre</span>
+              {legend.map((c) => (
+                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-grid size-5 place-items-center rounded border ${channelClass(icons[c])}`}><ChannelIcon icon={icons[c]} className="size-3" /></i> {c}</span>
+              ))}
+              <span className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${BLOCK_STYLE}`} /> Bloqueio</span>
+              <span className="inline-flex items-center gap-1.5"><i className="inline-block size-3 rounded border border-dashed border-[#b4400a]" /> Incompleta</span>
+              <span className="flex-1" />
+              <Link href="/calendario" className="text-primary inline-flex items-center gap-1 text-sm font-semibold">
+                Abrir o calendário <ArrowRight aria-hidden className="size-4" />
+              </Link>
+            </div>
+          </section>
+
           <div className="flex flex-wrap items-start gap-6">
             <section className={`${card} min-w-0 flex-[3_1_28rem]`} aria-labelledby="agenda">
               <h2 id="agenda" className="flex items-center gap-2.5 text-[17px] font-bold">
@@ -192,38 +224,6 @@ async function Content() {
               </section>
             ) : null}
           </div>
-
-          <section className={card} aria-labelledby="imoveis">
-            <h2 id="imoveis" className="text-[17px] font-bold">
-              Imóveis na semana
-            </h2>
-            <p className="text-muted-foreground mt-1 mb-4 text-sm">Uma casa por noite, de {dayLabel(week.start)} a {dayLabel(addDays(week.end, -1))}.</p>
-            <div className="overflow-x-auto">
-              <div className="grid min-w-[30rem] grid-cols-[7rem_repeat(7,minmax(0,1fr))] gap-1">
-                <span />
-                {week.rows[0].cells.map(({ date }) => (
-                  <span key={date} className="text-muted-foreground pb-1 text-center text-xs font-semibold">
-                    {Number(date.slice(8))}
-                  </span>
-                ))}
-                {week.rows.map((row) => (
-                  <WeekRow key={row.property.id} row={row} icons={icons} />
-                ))}
-              </div>
-            </div>
-            <div className="text-muted-foreground mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-              <span className="inline-flex items-center gap-1.5"><i className="bg-card inline-block size-3 rounded border" /> Livre</span>
-              {legend.map((c) => (
-                <span key={c} className="inline-flex items-center gap-1.5"><i className={`inline-grid size-5 place-items-center rounded border ${channelClass(icons[c])}`}><ChannelIcon icon={icons[c]} className="size-3" /></i> {c}</span>
-              ))}
-              <span className="inline-flex items-center gap-1.5"><i className={`inline-block size-3 rounded border ${BLOCK_STYLE}`} /> Bloqueio</span>
-              <span className="inline-flex items-center gap-1.5"><i className="inline-block size-3 rounded border border-dashed border-[#b4400a]" /> Incompleta</span>
-              <span className="flex-1" />
-              <Link href="/calendario" className="text-primary inline-flex items-center gap-1 text-sm font-semibold">
-                Abrir o calendário <ArrowRight aria-hidden className="size-4" />
-              </Link>
-            </div>
-          </section>
         </>
       )}
     </div>
