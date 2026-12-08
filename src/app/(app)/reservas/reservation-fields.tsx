@@ -6,6 +6,7 @@ import { previewReservationAction } from "@/app/calendar-actions/actions";
 import { ChannelIcon } from "@/components/channel-icon";
 import { channelClass } from "@/components/channel-style";
 import { channelsUsedBy } from "@/lib/domain/channels";
+import { NumberField } from "@/components/number-field";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import type { ReservationChannel, ReservationPreview } from "@/lib/calendar/service";
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
@@ -114,9 +115,7 @@ export function ReservationFields({
       <p className="text-muted-foreground -mt-2 text-xs">A saída não ocupa a noite: outra reserva pode entrar no mesmo dia.</p>
 
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Hóspedes">
-          <TextInput name="guests" type="number" min={1} max={99} defaultValue={2} required />
-        </Field>
+        <NumberField name="guests" label="Hóspedes" min={1} max={99} defaultValue={2} required />
         {canSeeAmounts ? (
           <Field label="Valor bruto (R$)">
             <TextInput name="amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={preview?.suggestion ? formatCurrency(preview.suggestion.totalCents) : "sugerido"} />

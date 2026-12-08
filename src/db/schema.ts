@@ -1,4 +1,4 @@
-import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 // Pares chave/valor do próprio app (contador de inícios, versão do esquema de dados etc.).
 // As tabelas do domínio (imóveis, reservas...) entram a partir da Fase 1 e 2.
@@ -287,4 +287,117 @@ export const ledgerEntry = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [index("ledger_entry_date").on(t.date), index("ledger_entry_reservation").on(t.reservationId)],
+);
+
+// ---- Ficha do imóvel e Fotos ----
+
+// Uma por Imóvel, criada na primeira vez que algo é preenchido. Texto vazio e número nulo = não informado.
+export const propertySheet = sqliteTable("property_sheet", {
+  propertyId: integer("property_id")
+    .primaryKey()
+    .references(() => property.id),
+  propertyType: text("property_type").notNull().default(""),
+  address: text("address").notNull().default(""),
+  maxGuests: integer("max_guests"),
+  bedrooms: integer("bedrooms"),
+  beds: integer("beds"),
+  bathrooms: real("bathrooms"), // aceita meio (lavabo)
+  bedsDetail: text("beds_detail").notNull().default(""),
+  description: text("description").notNull().default(""),
+  houseGuide: text("house_guide").notNull().default(""),
+  houseRules: text("house_rules").notNull().default(""),
+  arrival: text("arrival").notNull().default(""),
+  departure: text("departure").notNull().default(""),
+  parking: text("parking").notNull().default(""),
+  neighborhood: text("neighborhood").notNull().default(""),
+  wifiName: text("wifi_name").notNull().default(""),
+  wifiPassword: text("wifi_password").notNull().default(""),
+  lockCode: text("lock_code").notNull().default(""),
+  keyLocation: text("key_location").notNull().default(""),
+});
+
+// Só o que foi marcado ou acrescentado. Item da lista pronta tem `key`; item acrescentado tem `customName` e `category`.
+export const propertyAmenity = sqliteTable(
+  "property_amenity",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    key: text("key"),
+    customName: text("custom_name"),
+    category: text("category"),
+    status: text("status", { enum: ["yes", "no", "unknown"] }).notNull(),
+    note: text("note").notNull().default(""),
+  },
+  (t) => [index("amenity_property").on(t.propertyId), uniqueIndex("amenity_property_key").on(t.propertyId, t.key)],
+);
+
+// O arquivo fica na pasta de fotos ao lado do banco (ADR 0005); aqui vai só o nome dele.
+export const propertyPhoto = sqliteTable(
+  "property_photo",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id),
+    file: text("file").notNull(),
+    mime: text("mime").notNull(),
+    caption: text("caption").notNull().default(""),
+    cover: integer("cover", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (t) => [index("photo_property").on(t.propertyId)],
+);
+
+// ---- Esteira ----
+
+export const pipelineStage = sqliteTable(
+  "pipeline_stage",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    propertyId: integer("property_id")
+      .notNull()
+      .references(() => property.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull(),
+    // Modelo de mensagem oferecido nos cartões desta Etapa.
+    templateId: integer("template_id").references(() => messageTemplate.id, { onDelete: "set null" }),
+  },
+  (t) => [index("pipeline_stage_property").on(t.propertyId, t.position)],
+);
+
+export const pipelineTask = sqliteTable(
+  "pipeline_task",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    stageId: integer("stage_id")
+      .notNull()
+      .references(() => pipelineStage.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    position: integer("position").notNull(),
+  },
+  (t) => [index("pipeline_task_stage").on(t.stageId, t.position)],
+);
+
+// Onde a Reserva está na esteira. Sem linha (ou sem Etapa), ela está na primeira.
+export const pipelineCard = sqliteTable("pipeline_card", {
+  reservationId: integer("reservation_id")
+    .primaryKey()
+    .references(() => reservation.id, { onDelete: "cascade" }),
+  stageId: integer("stage_id").references(() => pipelineStage.id, { onDelete: "set null" }),
+  closedAt: integer("closed_at", { mode: "timestamp" }),
+});
+
+export const pipelineTaskDone = sqliteTable(
+  "pipeline_task_done",
+  {
+    reservationId: integer("reservation_id")
+      .notNull()
+      .references(() => reservation.id, { onDelete: "cascade" }),
+    taskId: integer("task_id")
+      .notNull()
+      .references(() => pipelineTask.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.reservationId, t.taskId] })],
 );

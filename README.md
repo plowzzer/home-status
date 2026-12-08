@@ -23,7 +23,7 @@ cp .env.example .env   # ajuste os valores
 docker compose up -d --build
 ```
 
-Um serviço, um volume (`dados`, montado em `/data`, onde fica `app.db`). Se a porta 3000 estiver ocupada, defina `APP_PORT` no `.env`. `GET /api/saude` responde o estado do banco.
+Um serviço, um volume (`dados`, montado em `/data`, onde ficam `app.db` e as fotos dos imóveis em `photos/`; o backup precisa dos dois, ver [ADR 0005](docs/adr/0005-fotos-em-arquivos-ao-lado-do-banco.md)). Se a porta 3000 estiver ocupada, defina `APP_PORT` no `.env`. `GET /api/saude` responde o estado do banco.
 
 ## Acesso e papéis
 

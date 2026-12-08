@@ -15,6 +15,8 @@ const EXPECTED: Record<string, [owner: string, manager: string, staff: string]> 
   cancellation: ["rw", "rw", ""],
   note: ["rw", "rw", ""],
   message: ["rw", "rw", ""],
+  pipeline: ["rw", "rw", ""],
+  pipeline_setup: ["rw", "", ""],
   ical: ["rw", "rw", ""],
   feedback: ["rw", "rw", ""],
   items: ["rw", "rw", "rw"],

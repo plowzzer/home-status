@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, DoorClosed, DoorOpen, Moon, Repeat, TriangleAlert } from "lucide-react";
+import { ArrowRight, CalendarDays, DoorClosed, DoorOpen, Moon, Repeat, TriangleAlert, Plus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
 import { channelsUsedBy } from "@/lib/domain/channels";
 import { channelIconsByName, listProperties, reservationChannels, todayOf } from "@/lib/calendar/service";
 import { ChannelIcon } from "@/components/channel-icon";
+import { buttonVariants } from "@/components/ui/button";
 import { weekAgenda } from "@/lib/dashboard/service";
 import { customerOptions } from "@/lib/customers/service";
 import { formatPeriod, addDays } from "@/lib/domain/dates";
@@ -15,12 +16,12 @@ import { dayLabel, weekdayName, type Week } from "@/lib/domain/week";
 import { NewReservation } from "./reservas/new-reservation";
 import { Agenda } from "./agenda";
 import { BLOCK_STYLE, channelClass } from "@/components/channel-style";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
 
 const card = "bg-card rounded-2xl border p-5 shadow-sm";
-const pill = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-5 text-sm font-semibold whitespace-nowrap bg-card hover:bg-secondary";
 
 export default function Dashboard() {
   return (
@@ -71,19 +72,26 @@ async function Content() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-extrabold tracking-tight">Esta semana</h1>
-          <p className="text-muted-foreground">
-            {formatPeriod(week.start, addDays(week.end, -1))} · hoje é {weekdayName(today)}, {Number(today.slice(8))}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/calendario" className={pill}>
-            <CalendarDays aria-hidden className="size-4" /> Ver calendário
-          </Link>
-          {canReserve ? (
-            <NewReservation
+      <PageHeader
+        title="Esta semana"
+        trail={[]}
+        description={`${formatPeriod(week.start, addDays(week.end, -1))} · hoje é ${weekdayName(today)}, ${Number(today.slice(8))}`}
+        actions={[
+          {
+            label: "Ver calendário",
+            icon: <CalendarDays aria-hidden />,
+            href: "/calendario",
+            element: (
+              <Link href="/calendario" className={buttonVariants({ variant: "outline", size: "pill" })}>
+                <CalendarDays aria-hidden className="size-4" /> Ver calendário
+              </Link>
+            ),
+          },
+          canReserve && {
+            label: "Nova reserva",
+            icon: <Plus aria-hidden />,
+            element: (
+              <NewReservation
               properties={properties}
               channels={channels}
               customers={can(role, "customer", "read") ? customerOptions(db, u) : []}
@@ -92,9 +100,10 @@ async function Content() {
               canCreateCustomer={can(role, "customer", "write")}
               canAddNote={can(role, "note", "write")}
             />
-          ) : null}
-        </div>
-      </div>
+            ),
+          },
+        ]}
+      />
 
       {properties.length === 0 ? (
         <p className="text-muted-foreground max-w-xl">

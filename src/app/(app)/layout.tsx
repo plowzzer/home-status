@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Settings, Wallet, Building2 } from "lucide-react";
+import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Settings, Wallet, Building2, SquareKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/app/access/actions";
 import { can, type Role, type Resource } from "@/lib/access/policies";
@@ -15,6 +15,7 @@ const MENU: { href: string; label: string; resource: Resource; icon: typeof Sett
   { href: "/", label: "Esta semana", resource: "dashboard", icon: LayoutDashboard },
   { href: "/calendario", label: "Calendário", resource: "calendar", icon: CalendarDays },
   { href: "/reservas", label: "Reservas", resource: "reservation", icon: CalendarCheck },
+  { href: "/esteira", label: "Esteira", resource: "pipeline", icon: SquareKanban },
   { href: "/clientes", label: "Clientes", resource: "customer", icon: Contact },
   { href: "/financeiro", label: "Financeiro", resource: "finance", icon: Wallet },
   { href: "/modelos", label: "Modelos de mensagem", resource: "message", icon: MessageSquareText },
@@ -63,7 +64,7 @@ async function Shell({ children }: { children: ReactNode }) {
           </form>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-6 md:p-8">
+      <main className="@container min-w-0 flex-1 p-6 md:p-8">
         <div className="mx-auto w-full max-w-5xl">{children}</div>
       </main>
     </div>

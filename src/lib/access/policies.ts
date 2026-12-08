@@ -22,6 +22,8 @@ export const POLICIES = {
   cancellation: ["rw", "rw", ""],
   note: ["rw", "rw", ""],
   message: ["rw", "rw", ""], // Modelos de mensagem
+  pipeline: ["rw", "rw", ""], // Esteira: mover cartões e marcar Tarefas
+  pipeline_setup: ["rw", "", ""], // Etapas e Tarefas de cada Esteira
   ical: ["rw", "rw", ""], // revisão de eventos importados
   feedback: ["rw", "rw", ""],
   items: ["rw", "rw", "rw"],

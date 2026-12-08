@@ -1,20 +1,26 @@
 import { Suspense } from "react";
-import { Pencil, Plus, Power, PowerOff, Tag, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Bath, Bed, BedDouble, ClipboardList, Home, Users, Pencil, Plus, Power, PowerOff, Tag, Trash2 } from "lucide-react";
 import { getDb } from "@/db/client";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
+import { NumberField } from "@/components/number-field";
 import { createAdjustmentAction, createPropertyAction, removeAdjustmentAction, togglePropertyAction, updatePropertyAction } from "@/app/calendar-actions/actions";
 import { can, type Role } from "@/lib/access/policies";
 import { listAdjustments, listProperties, reservationChannels, todayOf, type ReservationChannel, type VisibleProperty } from "@/lib/calendar/service";
 import { ChannelIcon } from "@/components/channel-icon";
 import { listPriceRules, type PriceRuleView } from "@/lib/pricing/service";
+import { coversByProperty } from "@/lib/photos/service";
+import { getSheet } from "@/lib/property-sheet/service";
+import { formatCount, type SheetInfo } from "@/lib/domain/property-sheet";
 import { PriceRules } from "./price-rules";
 import { requireAccess } from "@/lib/access/session";
 import { centsToField, formatCurrency } from "@/lib/domain/money";
 import type { Adjustment } from "@/lib/domain/prices";
 import { formatDateBr, addDays } from "@/lib/domain/dates";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -82,9 +88,7 @@ function Adjustments({ propertyId, canEdit, adjustments }: { propertyId: number;
                 <Field label="Preço da noite (R$)">
                   <TextInput name="price" inputMode="decimal" placeholder="450,00" required />
                 </Field>
-                <Field label="Estadia mínima (noites)" hint="Opcional.">
-                  <TextInput name="minimum" type="number" min={1} />
-                </Field>
+                <NumberField name="minimum" label="Estadia mínima (noites)" hint="Opcional." min={1} />
               </div>
             </Form>
           </FormDrawer>
@@ -121,6 +125,46 @@ function Adjustments({ propertyId, canEdit, adjustments }: { propertyId: number;
   );
 }
 
+const COUNTS = [
+  { field: "maxGuests", icon: Users, one: "hóspede", many: "hóspedes" },
+  { field: "bedrooms", icon: BedDouble, one: "quarto", many: "quartos" },
+  { field: "beds", icon: Bed, one: "cama", many: "camas" },
+  { field: "bathrooms", icon: Bath, one: "banheiro", many: "banheiros" },
+] as const;
+
+/** O básico da Ficha do imóvel: tipo, endereço e totais. Só aparece o que foi preenchido. */
+function Basics({ info }: { info: SheetInfo }) {
+  const place = [info.propertyType, info.address].filter(Boolean).join(" · ");
+  const counts = COUNTS.flatMap((c) => {
+    const n = info[c.field];
+    return n === null ? [] : [{ ...c, label: `${formatCount(n)} ${n === 1 ? c.one : c.many}` }];
+  });
+  if (!place && counts.length === 0) return <p className="text-muted-foreground text-sm">Informações básicas ainda não preenchidas na ficha.</p>;
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      {place ? <p className="break-words">{place}</p> : null}
+      {counts.length > 0 ? (
+        <ul className="flex flex-wrap gap-2">
+          {counts.map(({ field, icon: Icon, label }) => (
+            <li key={field} className="bg-muted inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold">
+              <Icon className="text-muted-foreground size-4" aria-hidden /> {label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function Status({ active }: { active: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 text-xs leading-5 font-semibold ${active ? "border-[#9fd3a8] bg-[#eaf7ec] text-[#006c10]" : "bg-muted text-muted-foreground"}`}>
+      <span className={`size-2 rounded-full ${active ? "bg-[#12a42a]" : "bg-muted-foreground/50"}`} aria-hidden />
+      {active ? "Ativo" : "Desativado"}
+    </span>
+  );
+}
+
 async function Content() {
   const u = await requireAccess("property");
   const role = u.role as Role;
@@ -132,6 +176,7 @@ async function Content() {
   const rulesByProperty = new Map<number, PriceRuleView[]>();
   const today = todayOf(new Date());
   const channels = reservationChannels(db);
+  const covers = coversByProperty(db, u, properties.map((i) => i.id));
   if (withPrice) {
     for (const i of properties) {
       const r = listAdjustments(db, u, i.id);
@@ -142,19 +187,24 @@ async function Content() {
   }
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-3xl font-extrabold tracking-tight">Imóveis e preços</h1>
-          <p className="text-muted-foreground">{withPrice ? "Cadastro, preço-base, regras por dia da semana e ajustes por data de cada imóvel." : "Cadastro e horários de cada imóvel."}</p>
-        </div>
-        {canEdit ? (
-          <FormDrawer trigger={<><Plus aria-hidden /> Novo imóvel</>} title="Novo imóvel" description="Horários padrão e preço-base da noite.">
-            <Form action={createPropertyAction} buttonLabel="Cadastrar">
-              <PropertyFields withPrice channels={channels} />
-            </Form>
-          </FormDrawer>
-        ) : null}
-      </div>
+      <PageHeader
+        title="Imóveis e preços"
+        trail={[{ label: "Imóveis e preços" }]}
+        description={withPrice ? "Cadastro, ficha, preço-base, regras por dia da semana e ajustes por data de cada imóvel." : "Cadastro, horários e ficha de cada imóvel."}
+        actions={[
+          canEdit && {
+            label: "Novo imóvel",
+            icon: <Plus aria-hidden />,
+            element: (
+              <FormDrawer trigger={<><Plus aria-hidden /> Novo imóvel</>} title="Novo imóvel" description="Horários padrão e preço-base da noite.">
+                <Form action={createPropertyAction} buttonLabel="Cadastrar">
+                  <PropertyFields withPrice channels={channels} />
+                </Form>
+              </FormDrawer>
+            ),
+          },
+        ]}
+      />
 
       {properties.length === 0 ? (
         <p className="text-muted-foreground">
@@ -162,41 +212,58 @@ async function Content() {
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
-          {properties.map((i) => (
-            <li key={i.id} className="bg-card flex flex-col gap-3 rounded-lg border p-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold">
-                    {i.name}
-                    {i.active ? "" : <span className="text-muted-foreground font-normal"> · desativado</span>}
-                  </p>
-                  <p className="text-muted-foreground text-sm">
-                    Check-in {i.defaultCheckinTime} · check-out {i.defaultCheckoutTime}
-                    {i.basePriceCents !== undefined ? ` · ${formatCurrency(i.basePriceCents)} a noite` : ""}
-                  </p>
+          {properties.map((i) => {
+            const sheet = getSheet(db, u, i.id);
+            return (
+              <li key={i.id} className="bg-card flex flex-col gap-3 rounded-lg border p-4">
+                <div className="flex flex-wrap items-start gap-4">
+                  {covers[i.id] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- a foto exige sessão; o otimizador do Next não a alcança
+                    <img src={`/api/fotos/${covers[i.id]}`} alt="" loading="lazy" className="aspect-video w-full rounded-md object-cover sm:w-44" />
+                  ) : (
+                    <span className="bg-muted text-muted-foreground grid aspect-video w-full place-items-center rounded-md sm:w-44">
+                      <Home className="size-6" aria-hidden />
+                    </span>
+                  )}
+                  <div className="flex min-w-60 flex-1 flex-col gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold">{i.name}</h2>
+                      <Status active={i.active} />
+                    </div>
+                    <p className="text-muted-foreground text-sm">
+                      Check-in {i.defaultCheckinTime} · check-out {i.defaultCheckoutTime}
+                      {i.basePriceCents !== undefined ? ` · ${formatCurrency(i.basePriceCents)} a noite` : ""}
+                    </p>
+                    {sheet.ok ? <Basics info={sheet.info} /> : null}
+                  </div>
                 </div>
-                {canEdit ? (
-                  <>
-                    <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar ${i.name}`} variant="outline" size="sm">
-                      <Form action={updatePropertyAction.bind(null, i.id)} buttonLabel="Salvar alterações">
-                        <PropertyFields i={i} withPrice={withPrice} channels={channels} />
-                      </Form>
-                    </FormDrawer>
-                    <form action={togglePropertyAction.bind(null, i.id, !i.active)}>
-                      <Button type="submit" variant="outline" size="sm">
-                        {i.active ? <PowerOff aria-hidden /> : <Power aria-hidden />}
-                        {i.active ? "Desativar" : "Reativar"}
-                      </Button>
-                    </form>
-                  </>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link href={`/imoveis/${i.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                    <ClipboardList aria-hidden /> Ficha
+                  </Link>
+                  {canEdit ? (
+                    <>
+                      <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar ${i.name}`} variant="outline" size="sm">
+                        <Form action={updatePropertyAction.bind(null, i.id)} buttonLabel="Salvar alterações">
+                          <PropertyFields i={i} withPrice={withPrice} channels={channels} />
+                        </Form>
+                      </FormDrawer>
+                      <form action={togglePropertyAction.bind(null, i.id, !i.active)} className="ml-auto">
+                        <Button type="submit" variant={i.active ? "destructive" : "outline"} size="sm">
+                          {i.active ? <PowerOff aria-hidden /> : <Power aria-hidden />}
+                          {i.active ? "Desativar" : "Reativar"}
+                        </Button>
+                      </form>
+                    </>
+                  ) : null}
+                </div>
+                {withPrice && i.basePriceCents !== undefined && can(role, "prices", "write") ? (
+                  <PriceRules propertyId={i.id} basePriceCents={i.basePriceCents} today={today} rules={rulesByProperty.get(i.id) ?? []} />
                 ) : null}
-              </div>
-              {withPrice && i.basePriceCents !== undefined && can(role, "prices", "write") ? (
-                <PriceRules propertyId={i.id} basePriceCents={i.basePriceCents} today={today} rules={rulesByProperty.get(i.id) ?? []} />
-              ) : null}
-              {withPrice ? <Adjustments propertyId={i.id} canEdit={can(role, "prices", "write")} adjustments={adjustmentsByProperty.get(i.id) ?? []} /> : null}
-            </li>
-          ))}
+                {withPrice ? <Adjustments propertyId={i.id} canEdit={can(role, "prices", "write")} adjustments={adjustmentsByProperty.get(i.id) ?? []} /> : null}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

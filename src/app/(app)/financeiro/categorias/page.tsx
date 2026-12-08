@@ -15,6 +15,7 @@ import { requireAccess } from "@/lib/access/session";
 import { listCategories } from "@/lib/finance/service";
 import type { FormState } from "@/app/access/state";
 import { FinanceNav } from "../shared";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -109,7 +110,7 @@ async function Content() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-extrabold tracking-tight">Financeiro</h1>
+      <PageHeader title="Financeiro" trail={[{ label: "Financeiro", href: "/financeiro" }, { label: "Categorias" }]} />
       <FinanceNav current="/financeiro/categorias" />
       <NameList id="saidas" title="Categorias de saída" newLabel="Nova categoria de saída" create={createCategoryAction.bind(null, "out")} rows={categoryRows("out")} />
       <NameList id="entradas" title="Categorias de entrada" newLabel="Nova categoria de entrada" create={createCategoryAction.bind(null, "in")} rows={categoryRows("in")} />

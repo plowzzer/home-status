@@ -57,7 +57,22 @@ async function Content() {
 
   return (
     <div className="flex flex-col gap-6">
-      <SettingsTabs current="/configuracoes/canais" />
+      <SettingsTabs
+        current="/configuracoes/canais"
+        actions={[
+          {
+            label: "Novo canal",
+            icon: <Plus aria-hidden />,
+            element: (
+              <FormDrawer trigger={<><Plus aria-hidden /> Novo canal</>} title="Novo canal">
+                <Form action={createChannelAction} buttonLabel="Criar">
+                  <ChannelFields />
+                </Form>
+              </FormDrawer>
+            ),
+          },
+        ]}
+      />
       <section aria-labelledby="canais" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
@@ -66,11 +81,6 @@ async function Content() {
             </h2>
             <p className="text-muted-foreground text-sm">Só os ativos aparecem em novas reservas. Em cada imóvel dá para desligar os que ele não usa.</p>
           </div>
-          <FormDrawer trigger={<><Plus aria-hidden /> Novo canal</>} title="Novo canal" variant="outline" size="sm">
-            <Form action={createChannelAction} buttonLabel="Criar">
-              <ChannelFields />
-            </Form>
-          </FormDrawer>
         </div>
         <ul className="bg-card divide-y rounded-lg border">
           {result.channels.map((c) => (

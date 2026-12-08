@@ -4,12 +4,12 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-export function CopyButton({ text }: { text: string }) {
+export function CopyButton({ text, label = "Copiar", size = "sm" }: { text: string; label?: string; size?: "sm" | "pill" }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
       type="button"
-      size="sm"
+      size={size}
       variant="outline"
       onClick={async () => {
         await navigator.clipboard.writeText(text);
@@ -18,7 +18,7 @@ export function CopyButton({ text }: { text: string }) {
       }}
     >
       {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-      {copied ? "Copiado" : "Copiar"}
+      {copied ? "Copiado" : label}
     </Button>
   );
 }

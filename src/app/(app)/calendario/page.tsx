@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ban, Plus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
@@ -11,6 +11,7 @@ import { addDays, daysInMonth, dateInMonth, formatPeriod, isDate, MONTH_NAMES, m
 import { NewReservation } from "../reservas/new-reservation";
 import { Legend, MonthBoard, RowsBoard, weekStartOf } from "./board";
 import { BlockDrawer, BlockList } from "./panels";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -59,7 +60,7 @@ async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchP
   if (properties.length === 0) {
     return (
       <div className="flex max-w-xl flex-col gap-3">
-        <h1 className="text-3xl font-extrabold tracking-tight">Calendário</h1>
+        <PageHeader title="Calendário" trail={[{ label: "Calendário" }]} />
         <p className="text-muted-foreground">
           {can(role, "property", "write") ? (
             <>
@@ -124,15 +125,21 @@ async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchP
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-extrabold tracking-tight">Calendário</h1>
-          <p className="text-muted-foreground">{can(role, "prices", "read") ? "Reservas, bloqueios e preços de todos os imóveis." : "Reservas e bloqueios de todos os imóveis."}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {canBlock ? <BlockDrawer properties={properties} currentProperty={shown.length === 1 ? shown[0].id : undefined} /> : null}
-          {canReserve ? (
-            <NewReservation
+      <PageHeader
+        title="Calendário"
+        trail={[{ label: "Calendário" }]}
+        description={can(role, "prices", "read") ? "Reservas, bloqueios e preços de todos os imóveis." : "Reservas e bloqueios de todos os imóveis."}
+        actions={[
+          canBlock && {
+            label: "Bloquear datas",
+            icon: <Ban aria-hidden />,
+            element: <BlockDrawer properties={properties} currentProperty={shown.length === 1 ? shown[0].id : undefined} />,
+          },
+          canReserve && {
+            label: "Nova reserva",
+            icon: <Plus aria-hidden />,
+            element: (
+              <NewReservation
               properties={properties}
               channels={channels}
               customers={can(role, "customer", "read") ? customerOptions(db, u) : []}
@@ -142,9 +149,10 @@ async function Content({ searchParams }: Pick<PageProps<"/calendario">, "searchP
               canCreateCustomer={can(role, "customer", "write")}
               canAddNote={can(role, "note", "write")}
             />
-          ) : null}
-        </div>
-      </div>
+            ),
+          },
+        ]}
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <Link aria-label="Período anterior" href={previous} className={`${pillOutline} min-w-11 px-0`}>

@@ -20,6 +20,7 @@ import { CANCELLERS, CANCELLER_LABEL } from "@/lib/domain/cancellation";
 import { formatDateBr, nightsBetween } from "@/lib/domain/dates";
 import { formatCurrency } from "@/lib/domain/money";
 import { Payment } from "./payment";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -50,19 +51,22 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-1">
-        <Link href={`/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}`} className="text-primary text-sm font-semibold underline-offset-4 hover:underline">
-          ← Calendário
-        </Link>
-        <h1 className="text-2xl font-extrabold tracking-tight">
-          {r.property.name}: {formatDateBr(r.checkIn)} → {formatDateBr(r.checkOut)}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
-          {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
-        </p>
-        {r.cancelled ? <p className="text-destructive text-sm font-semibold">Reserva cancelada: as datas estão livres.</p> : null}
-      </div>
+      <PageHeader
+        title={`${r.property.name}: ${formatDateBr(r.checkIn)} → ${formatDateBr(r.checkOut)}`}
+        trail={[{ label: "Reservas", href: "/reservas" }, { label: "Reserva" }]}
+        description={
+          <div className="flex flex-col gap-1 text-sm">
+            <p>
+              {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
+              {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
+            </p>
+            <Link href={`/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}`} className="text-primary w-fit font-semibold underline-offset-4 hover:underline">
+              Ver no calendário
+            </Link>
+            {r.cancelled ? <p className="text-destructive font-semibold">Reserva cancelada: as datas estão livres.</p> : null}
+          </div>
+        }
+      />
 
       <section aria-labelledby="cliente" className="bg-card flex flex-col gap-3 rounded-lg border p-4">
         <h2 id="cliente" className="font-bold">

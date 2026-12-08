@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { buttonVariants } from "@/components/ui/button";
 import { requireAccess } from "@/lib/access/session";
@@ -12,6 +12,7 @@ import { NewEntry } from "./entry-drawers";
 import { EntryList } from "./entry-list";
 import { entryFormOptions } from "./form-options";
 import { FinanceNav, TotalsCards } from "./shared";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -52,10 +53,17 @@ async function Content({ searchParams }: Pick<PageProps<"/financeiro">, "searchP
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-2xl font-extrabold tracking-tight">Financeiro</h1>
-        <NewEntry options={options} initial={{ date: today, direction: "out", propertyId: typeof property === "number" ? property : null }} />
-      </div>
+      <PageHeader
+        title="Financeiro"
+        trail={[{ label: "Financeiro" }]}
+        actions={[
+          {
+            label: "Novo lançamento",
+            icon: <Plus aria-hidden />,
+            element: <NewEntry options={options} initial={{ date: today, direction: "out", propertyId: typeof property === "number" ? property : null }} />,
+          },
+        ]}
+      />
       <FinanceNav current="/financeiro" />
 
       <div className="flex items-center gap-2">

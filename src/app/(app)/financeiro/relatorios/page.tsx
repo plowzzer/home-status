@@ -10,6 +10,7 @@ import { formatCurrency } from "@/lib/domain/money";
 import { getReport } from "@/lib/finance/service";
 import { FinanceNav, TotalsCards } from "../shared";
 import { ChannelsChart, MonthsChart } from "./charts";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -95,7 +96,7 @@ async function Content({ searchParams }: Pick<PageProps<"/financeiro/relatorios"
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-4">
-        <h1 className="text-2xl font-extrabold tracking-tight">Financeiro</h1>
+        <PageHeader title="Financeiro" trail={[{ label: "Financeiro", href: "/financeiro" }, { label: "Relatórios" }]} />
         <FinanceNav current="/financeiro/relatorios" />
         <nav aria-label="Ano" className="flex flex-wrap gap-2">
           {years.map((y) => (
