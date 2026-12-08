@@ -169,6 +169,8 @@ export const reservation = sqliteTable(
     // O Cliente alugou mas não vai se hospedar: fica fora da Lista de hóspedes e da contagem.
     customerNotStaying: integer("customer_not_staying", { mode: "boolean" }).notNull().default(false),
     grossAmountCents: integer("gross_amount_cents").notNull(),
+    // O valor do mês de quem paga mensal, usado ao estender a estadia. 0 = não é mensal.
+    monthlyAmountCents: integer("monthly_amount_cents").notNull().default(0),
     // "Concluída" não é gravada: deriva da data de saída.
     state: text("state", { enum: ["confirmed", "cancelled"] }).notNull().default("confirmed"),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
@@ -180,6 +182,20 @@ export const reservation = sqliteTable(
     retainedAmountCents: integer("retained_amount_cents").notNull().default(0),
   },
   (t) => [index("reservation_property_check_in").on(t.propertyId, t.checkIn), index("reservation_customer").on(t.customerId)],
+);
+
+// Parcela: quanto vence quando. Sem estado de "paga": isso se calcula pelos Lançamentos (ADR 0007).
+export const installment = sqliteTable(
+  "installment",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    reservationId: integer("reservation_id")
+      .notNull()
+      .references(() => reservation.id, { onDelete: "cascade" }),
+    dueDate: text("due_date").notNull(), // AAAA-MM-DD
+    amountCents: integer("amount_cents").notNull(),
+  },
+  (t) => [index("installment_reservation").on(t.reservationId, t.dueDate)],
 );
 
 // Acompanhante: existe só dentro de uma Reserva (ADR 0006).
@@ -313,7 +329,7 @@ export const category = sqliteTable(
     // O sentido de um Lançamento vem da categoria, por isso ele não muda depois de criada.
     direction: text("direction", { enum: ["in", "out"] }).notNull(),
     // Categorias que as contas conhecem: podem mudar de nome, mas não podem ser removidas.
-    system: text("system", { enum: ["rent", "platform_fee", "refund"] }),
+    system: text("system", { enum: ["rent", "platform_fee", "refund", "extra"] }),
   },
   (t) => [uniqueIndex("category_direction_name_unique").on(t.direction, t.name), uniqueIndex("category_system_unique").on(t.system)],
 );

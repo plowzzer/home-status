@@ -65,6 +65,8 @@ export async function createReservationAction(_: FormState, d: FormData): Promis
   const amountText = text(d, "amount");
   const amount = amountText === "" ? null : parseCurrency(amountText);
   if (amountText !== "" && amount === null) return { error: "Informe o valor no formato 1.234,56." };
+  const monthly = d.has("is_monthly") ? parseCurrency(text(d, "monthly")) : null;
+  if (d.has("is_monthly") && !monthly) return { error: "Informe o valor do mês no formato 3.000,00." };
   // Cliente: um já cadastrado (campo "cliente") ou um novo, criado junto com a reserva ("novo_nome").
   const customerText = text(d, "customer");
   const customerId = customerText === "" ? null : integer(d, "customer");
@@ -77,6 +79,7 @@ export async function createReservationAction(_: FormState, d: FormData): Promis
     checkOut: text(d, "checkOut"),
     guests: integer(d, "guests"),
     grossAmountCents: amount,
+    monthlyAmountCents: monthly,
     customerId,
     newCustomer: customerId === null && newName ? { name: newName, phone: text(d, "new_phone"), email: text(d, "new_email") } : undefined,
     note: text(d, "note"),

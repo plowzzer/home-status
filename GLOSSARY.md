@@ -132,6 +132,14 @@ _Avoid_: Transação, despesa, receita (como entidades separadas)
 O total da **Reserva** antes da **Taxa da plataforma**.
 _Avoid_: Valor total
 
+**Parcela**:
+Uma parte do **Valor bruto** de uma **Reserva** com data de vencimento, para o que foi combinado em pagamentos mensais. Está paga, a vencer ou atrasada.
+_Avoid_: Mensalidade, aluguel do mês, prestação
+
+**Recebimento à parte**:
+Dinheiro que o **Cliente** paga além do **Valor bruto** (luz, água, limpeza). Aparece na **Reserva**, mas não abate o **Saldo a receber**.
+_Avoid_: Taxa extra, adicional
+
 **Taxa da plataforma**:
 A saída ligada a uma **Reserva** que representa o que o **Canal** reteve antes de repassar. O repasse líquido entra como outro **Lançamento**, e o bruto recebido é a soma dos dois.
 _Avoid_: Comissão
@@ -141,7 +149,7 @@ A saída ligada a uma **Reserva** com o dinheiro que voltou para o **Cliente**. 
 _Avoid_: Reembolso, estorno
 
 **Saldo a receber**:
-Quanto falta entrar de uma **Reserva**: o **Valor bruto** (numa **Desistência**, o valor retido) menos as entradas e a **Taxa da plataforma**, mais as devoluções. Negativo quer dizer que veio a mais.
+Quanto falta entrar de uma **Reserva**: o **Valor bruto** (numa **Desistência**, o valor retido) menos as entradas (fora os **Recebimentos à parte**) e a **Taxa da plataforma**, mais as devoluções. Negativo quer dizer que veio a mais.
 _Avoid_: Pendência, dívida
 
 ### Acesso
@@ -161,6 +169,7 @@ _Avoid_: Permissão, perfil, role
 - Uma **Reserva** vem de exatamente um **Canal**, pertence a um **Imóvel** e pode ter um **Cliente**
 - Uma **Reserva** tem muitos **Acompanhantes**, muitas **Anotações** e no máximo um **Feedback**
 - Uma **Reserva** pode virar uma **Desistência**
+- Uma **Reserva** pode ter muitas **Parcelas**
 - Um **Imóvel** tem uma **Esteira** de muitas **Etapas**, cada uma com muitas **Tarefas**
 - Uma **Reserva** está em uma **Etapa** por vez, até ser encerrada
 - Um **Feedback** tem muitos **Temas**

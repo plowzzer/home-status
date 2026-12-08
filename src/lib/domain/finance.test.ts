@@ -32,6 +32,7 @@ describe("saldo a receber da Reserva", () => {
       receivedCents: 85000,
       feeCents: 15000,
       refundedCents: 0,
+      extraCents: 0,
       balanceCents: 0,
     });
   });

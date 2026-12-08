@@ -30,7 +30,7 @@ const finance = () => ok(s.getReservationFinance(c.db, c.owner, reservationId)).
 describe("categorias", () => {
   it("nascem com a lista do plano, separadas por sentido", () => {
     const names = (direction: "in" | "out") => categories().filter((x) => x.direction === direction).map((x) => x.name).sort();
-    expect(names("in")).toEqual(["Aluguel", "Outras receitas"]);
+    expect(names("in")).toEqual(["Aluguel", "Outras receitas", "Recebimento à parte"]);
     expect(names("out")).toEqual(["Condomínio", "Devolução ao hóspede", "Impostos", "Limpeza", "Manutenção", "Outros", "Serviços", "Taxa de plataforma", "Utensílios"]);
   });
 
