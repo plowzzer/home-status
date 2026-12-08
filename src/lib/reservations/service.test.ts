@@ -123,14 +123,14 @@ describe("detalhe da reserva e visibilidade", () => {
     const d = ok(s.getReservationDetail(c.db, c.owner, reservationId)).reservation;
     expect(d.grossAmountCents).toBe(210000);
     expect(d.customer).toEqual({ id: customerId, name: "Maria Souza" });
-    expect(d.customerDetails).toMatchObject({ contact: "(11) 99999-0000", document: "123.456.789-09" });
+    expect(d.customerDetails).toMatchObject({ phone: "(11) 99999-0000", document: "123.456.789-09" });
   });
 
-  it("Equipe do imóvel vê datas, canal e nome, e nada de valor, contato ou documento", () => {
+  it("Equipe do imóvel vê datas, canal e nome, e nada de valor, contato ou dados do cliente fora da Lista de hóspedes", () => {
     ok(cal.setStaffProperties(c.db, c.owner, c.staff.id, [c.houseId]));
     const d = ok(s.getReservationDetail(c.db, c.staff, reservationId)).reservation;
     expect(d).toMatchObject({ checkIn: "2026-12-20", checkOut: "2026-12-27", guests: 4, customer: { name: "Maria Souza" } });
-    expect(JSON.stringify(d)).not.toMatch(/210000|99999|123\.456|Chega tarde|amount|contact|document/i);
+    expect(JSON.stringify(d)).not.toMatch(/210000|99999|Chega tarde|amount|customerDetails|phone/i);
   });
 
   it("Equipe sem o imóvel liberado recebe 'não encontrado', não 'sem permissão'", () => {

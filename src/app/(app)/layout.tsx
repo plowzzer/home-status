@@ -1,10 +1,10 @@
 import { Suspense, type ReactNode } from "react";
-import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, LogOut, MessageSquareText, Settings, Wallet, Building2, SquareKanban } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { signOutAction } from "@/app/access/actions";
+import { CalendarDays, CalendarCheck, Contact, Home, LayoutDashboard, MessageSquareText, Settings, Wallet, SquareKanban } from "lucide-react";
+import { cookies } from "next/headers";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { can, type Role, type Resource } from "@/lib/access/policies";
 import { requireUser } from "@/lib/access/session";
-import { NavLink } from "./nav-link";
+import { AppSidebar, SiteHeader } from "./app-sidebar";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -35,38 +35,18 @@ async function Shell({ children }: { children: ReactNode }) {
   const user = await requireUser();
   const role = user.role as Role;
   // O menu só mostra o que o papel pode ver; quem digita a URL direto cai na checagem da própria página.
-  const items = MENU.filter((i) => can(role, i.resource, "read"));
+  const items = MENU.filter((i) => can(role, i.resource, "read")).map(({ href, label, icon: Icon }) => ({ href, label, icon: <Icon aria-hidden /> }));
+  // A sidebar guarda num cookie se foi recolhida.
+  const open = (await cookies()).get("sidebar_state")?.value !== "false";
   return (
-    <div className="flex flex-1 flex-col md:flex-row">
-      <aside className="bg-card flex min-w-0 shrink-0 flex-col gap-4 border-b p-4 md:sticky md:top-0 md:h-dvh md:w-62 md:self-start md:overflow-y-auto md:border-r md:border-b-0">
-        <div className="flex items-center gap-2.5 font-extrabold tracking-tight">
-          <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-md">
-            <Building2 className="size-5" aria-hidden />
-          </span>
-          Gestão de Imóveis
+    <SidebarProvider defaultOpen={open}>
+      <AppSidebar items={items} userName={user.name} roleLabel={ROLE_LABEL[role]} />
+      <SidebarInset className="min-w-0">
+        <SiteHeader items={items} />
+        <div className="@container min-w-0 flex-1 p-4 md:p-8">
+          <div className="mx-auto w-full max-w-5xl">{children}</div>
         </div>
-        <nav aria-label="Principal" className="flex shrink-0 gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-          {items.map(({ href, label, icon: Icon }) => (
-            <NavLink key={href} href={href}>
-              <Icon className="size-[18px]" aria-hidden /> {label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="mt-auto flex items-center gap-2 text-sm md:flex-col md:items-stretch">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-semibold">{user.name}</p>
-            <p className="text-muted-foreground text-xs">{ROLE_LABEL[role]}</p>
-          </div>
-          <form action={signOutAction}>
-            <Button type="submit" variant="outline" size="sm" className="w-full">
-              <LogOut aria-hidden /> Sair
-            </Button>
-          </form>
-        </div>
-      </aside>
-      <main className="@container min-w-0 flex-1 p-6 md:p-8">
-        <div className="mx-auto w-full max-w-5xl">{children}</div>
-      </main>
-    </div>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

@@ -13,7 +13,7 @@ const reservation = {
 
 describe("valoresDaReserva", () => {
   it("formata datas em dd/mm/aaaa e conta as noites", () => {
-    expect(reservationValues(reservation)).toEqual({
+    expect(reservationValues(reservation)).toMatchObject({
       nome: "Maria Souza",
       imovel: "Casa da Praia",
       entrada: "20/12/2026",
@@ -32,6 +32,19 @@ describe("valoresDaReserva", () => {
 
   it("noites cruza a virada de mês e de ano", () => {
     expect(reservationValues({ ...reservation, checkIn: "2026-12-30", checkOut: "2027-01-02" }).noites).toBe("3");
+  });
+});
+
+describe("dados do cliente e hóspedes", () => {
+  it("preenche o que existe e avisa o que falta", () => {
+    const v = reservationValues({ ...reservation, customer: { document: "123", birthDate: "1990-02-01" }, companions: [{ name: "João", document: "", birthDate: "" }], carPlate: "ABC1D23" });
+    expect(v).toMatchObject({ documento: "123", nascimento: "01/02/1990", rg: "(não informado)", placa: "ABC1D23", acompanhantes: "1. João" });
+    expect(v.lista_de_hospedes).toBe("1. Maria Souza, documento 123, nascimento 01/02/1990 (36 anos)\n2. João");
+  });
+
+  it("cliente que não se hospeda fica fora da lista", () => {
+    expect(reservationValues({ ...reservation, customerNotStaying: true }).lista_de_hospedes).toBe("(não informado)");
+    expect(reservationValues(reservation).acompanhantes).toBe("nenhum");
   });
 });
 

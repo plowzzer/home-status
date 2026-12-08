@@ -118,7 +118,7 @@ export function RowsBoard({ start, days, rows, today, icons }: { start: DateStri
     <div className="bg-card overflow-x-auto rounded-2xl border shadow-sm">
       <div className={days === 7 ? "min-w-[640px]" : "min-w-[920px]"}>
         <div className="flex">
-          <div className="text-muted-foreground flex w-[200px] flex-none items-center px-4 text-[13px]">Imóvel</div>
+          <div className="text-muted-foreground flex w-28 flex-none items-center px-3 text-[13px] md:w-[200px] md:px-4">Imóvel</div>
           <div className="grid min-w-0 flex-1" style={columns}>
             {dates.map((d) => (
               <DayHead key={d} date={d} today={today} />
@@ -132,7 +132,7 @@ export function RowsBoard({ start, days, rows, today, icons }: { start: DateStri
           const rowsCount = lanes + (showPrice ? 1 : 0);
           return (
             <div key={p.property.id} className="flex border-t">
-              <div className="flex w-[200px] flex-none flex-col justify-center gap-0.5 px-4 py-3">
+              <div className="flex w-28 flex-none flex-col justify-center gap-0.5 px-3 py-3 md:w-[200px] md:px-4">
                 <b>{p.property.name}</b>
                 <span className="text-muted-foreground text-[13px]">
                   {p.property.defaultCheckinTime} – {p.property.defaultCheckoutTime}

@@ -117,7 +117,7 @@ async function Content() {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-4">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <Counter
               icon={<DoorOpen aria-hidden className="size-[18px]" />}
               tone="bg-[#e6f0fc] text-[#0f4a96]"

@@ -24,7 +24,7 @@ export function PageHeader({
   const shown = actions.filter((a): a is HeaderAction => Boolean(a));
   return (
     <header className="flex flex-col gap-2">
-      <Breadcrumb aria-label="Você está em">
+      <Breadcrumb aria-label="Você está em" className={trail.length < 2 ? "max-md:hidden" : undefined}>
         <BreadcrumbList>
           {crumbs.map((c, i) => (
             <Fragment key={c.label}>
@@ -42,7 +42,8 @@ export function PageHeader({
       </Breadcrumb>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-1">
-          <h1 className="text-2xl font-extrabold tracking-tight wrap-break-word sm:text-3xl">{title}</h1>
+          {/* No celular, a barra do topo já diz o nome das páginas principais. */}
+          <h1 className={`text-2xl font-extrabold tracking-tight wrap-break-word sm:text-3xl ${trail.length === 1 ? "max-md:sr-only" : ""}`}>{title}</h1>
           {description ? <div className="text-muted-foreground">{description}</div> : null}
         </div>
         {shown.length > 0 ? <HeaderActions actions={shown} /> : null}

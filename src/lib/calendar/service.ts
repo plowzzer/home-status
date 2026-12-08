@@ -2,6 +2,7 @@ import { and, asc, eq, gt, gte, lt } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { priceAdjustment, block, channel, customer, note, property, propertyDisabledChannel, reservation, user, userProperty } from "@/db/schema";
 import { can, type Role } from "@/lib/access/policies";
+import { maskPhone } from "@/lib/domain/masks";
 import { buildDays, type CalendarDay } from "@/lib/domain/calendar";
 import { findConflict, validateRange, type Occupancy } from "@/lib/domain/conflicts";
 import { dateInMonth, daysInMonth, isDate, listNights, nightsBetween, addDays, todayIn, type DateString, type Month } from "@/lib/domain/dates";
@@ -224,7 +225,7 @@ export type ReservationData = {
   /** Cliente já cadastrado (opcional). */
   customerId?: number | null;
   /** Cria o Cliente junto com a Reserva, na mesma transação (opcional; vale só se não houver clienteId). */
-  newCustomer?: { name: string; contact?: string };
+  newCustomer?: { name: string; phone?: string; email?: string };
   /** Anotação inicial da reserva (opcional; precisa poder gravar anotações). */
   note?: string;
 };
@@ -245,7 +246,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   // Cliente: existente (precisa poder ler clientes) ou novo (precisa poder gravar clientes).
   const warnings: string[] = [];
   let customerId: number | null = null;
-  let inlineCustomer: { name: string; contact: string } | null = null;
+  let inlineCustomer: { name: string; phone: string; email: string } | null = null;
   if (d.customerId != null) {
     if (!can(actor.role, "customer", "read")) return noPermission;
     const c = db.select().from(customer).where(eq(customer.id, d.customerId)).get();
@@ -255,10 +256,12 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
   } else if (d.newCustomer && d.newCustomer.name.trim()) {
     if (!can(actor.role, "customer", "write")) return noPermission;
     const name = d.newCustomer.name.trim();
-    const contact = (d.newCustomer.contact ?? "").trim();
+    const phone = maskPhone((d.newCustomer.phone ?? "").trim());
+    const email = (d.newCustomer.email ?? "").trim();
     if (name.length > 120) return invalid("O nome do cliente pode ter no máximo 120 caracteres.");
-    if (contact.length > 200) return invalid("O contato pode ter no máximo 200 caracteres.");
-    inlineCustomer = { name, contact };
+    if (phone.length > 200) return invalid("O telefone pode ter no máximo 200 caracteres.");
+    if (email.length > 200) return invalid("O e-mail pode ter no máximo 200 caracteres.");
+    inlineCustomer = { name, phone, email };
   }
 
   const initialNote = (d.note ?? "").trim();
@@ -279,7 +282,7 @@ export function createReservation(db: Db, actor: Actor, d: ReservationData, now 
       const conflict = findConflict({ type: "reservation", ...d }, touchingOccupancies(tx as unknown as Db, prop.id, d.checkIn, d.checkOut));
       if (conflict) return { conflict };
       const resolvedCustomerId = inlineCustomer
-        ? tx.insert(customer).values({ name: inlineCustomer.name, contact: inlineCustomer.contact, createdAt: now }).returning().get().id
+        ? tx.insert(customer).values({ ...inlineCustomer, createdAt: now }).returning().get().id
         : customerId;
       const created = tx
         .insert(reservation)

@@ -61,8 +61,16 @@ O cancelamento de uma **Reserva**, que registra quem desistiu (hóspede, anfitri
 _Avoid_: Cancelamento (como conceito separado), no-show
 
 **Cliente**:
-Pessoa que se hospeda ou aluga, com contato e documento opcionais e uma marca de "não aceitar de novo". Uma **Reserva** pode existir sem **Cliente**.
+Pessoa que aluga, e em geral também se hospeda: o titular da **Reserva**. Tem nome e, se quiser, os dados para contato, contrato e relacionamento, além de uma marca de "não aceitar de novo". Uma **Reserva** pode existir sem **Cliente**.
 _Avoid_: Hóspede, contato
+
+**Acompanhante**:
+Pessoa que se hospeda numa **Reserva** sem ser o **Cliente** dela: nome e, se quiser, documento e nascimento. Existe só naquela Reserva; quem volta é anotado de novo, mesmo que copiado da estadia anterior.
+_Avoid_: Dependente, convidado, hóspede
+
+**Lista de hóspedes**:
+Quem vai se hospedar numa **Reserva**: o **Cliente** (a menos que só tenha alugado) e os **Acompanhantes**, com documentos e o carro, para enviar à portaria. O número de hóspedes da Reserva nunca é menor que o de pessoas na lista.
+_Avoid_: Lista de convidados, rooming list
 
 **Anotação**:
 Texto datado numa **Reserva**, com o que foi combinado com o **Cliente**.
@@ -135,7 +143,7 @@ Pessoa com login no sistema, com um **Papel**.
 _Avoid_: Conta, membro
 
 **Papel**:
-O nível de acesso de um **Usuário**: Dono (tudo), Gestor (opera reservas e vê valores, sem financeiro nem usuários) ou Equipe (só calendário e dados operacionais dos **Imóveis** liberados, sem valores nem contato de **Cliente**).
+O nível de acesso de um **Usuário**: Dono (tudo), Gestor (opera reservas e vê valores, sem financeiro nem usuários) ou Equipe (só calendário e dados operacionais dos **Imóveis** liberados, incluindo a **Lista de hóspedes** com documentos; sem valores, contato nem os demais dados de **Cliente**).
 _Avoid_: Permissão, perfil, role
 
 ## Relationships
@@ -143,7 +151,7 @@ _Avoid_: Permissão, perfil, role
 - Um **Imóvel** tem uma **Ficha do imóvel**, com muitas **Comodidades** e **Fotos**
 - Um **Imóvel** tem muitas **Reservas**, **Bloqueios**, **Ajustes de preço**, **Regras de preço**, **Itens** e **Modelos de mensagem**
 - Uma **Reserva** vem de exatamente um **Canal**, pertence a um **Imóvel** e pode ter um **Cliente**
-- Uma **Reserva** tem muitas **Anotações** e no máximo um **Feedback**
+- Uma **Reserva** tem muitos **Acompanhantes**, muitas **Anotações** e no máximo um **Feedback**
 - Uma **Reserva** pode virar uma **Desistência**
 - Um **Imóvel** tem uma **Esteira** de muitas **Etapas**, cada uma com muitas **Tarefas**
 - Uma **Reserva** está em uma **Etapa** por vez, até ser encerrada
