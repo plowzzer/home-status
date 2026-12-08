@@ -96,7 +96,7 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Ficha do imóvel e Fotos (2026-12-07):** cada **Imóvel** ganhou uma página (`/imoveis/[id]`) com o básico (tipo, endereço, capacidade, totais de quartos, camas e banheiros), **Comodidades** (lista pronta nas categorias do Airbnb mais acessibilidade, com itens próprios), textos, acessos e **Fotos** com capa e legenda (ADR 0005). "Copiar ficha" gera o texto completo, inclusive senhas e códigos, para colar numa IA externa; IA integrada ficou para depois. Cômodos não são cadastrados um a um. Só o Dono edita; Gestor e Equipe liberada veem tudo.
 
-**Esteira (2026-12-07):** área nova (`/esteira`), um quadro por **Imóvel** em que cada **Reserva** é um cartão que o Dono ou o Gestor move entre **Etapas** (arrastando ou por botão). Etapas, **Tarefas** e o **Modelo de mensagem** de cada uma são editados só pelo Dono; há uma sugestão pronta para começar. Sem prazos nem movimento automático, sem cartões antes da reserva e sem acesso da Equipe. O quadro mostra as reservas não canceladas com saída nos últimos 30 dias ou no futuro, mais as que já foram movidas e não encerradas.
+**Esteira (2026-12-07):** área nova (`/esteira`), uma **Esteira** por **Imóvel** em que cada **Reserva** é um cartão que o Dono ou o Gestor move entre **Etapas** (arrastando ou por botão). Etapas, **Tarefas** e o **Modelo de mensagem** de cada uma são editados só pelo Dono; há uma sugestão pronta para começar. Sem prazos nem movimento automático, sem cartões antes da reserva e sem acesso da Equipe. A tela mostra as reservas não canceladas com saída nos últimos 30 dias ou no futuro, mais as que já foram movidas e não encerradas.
 
 ## Fase 4 — Financeiro
 

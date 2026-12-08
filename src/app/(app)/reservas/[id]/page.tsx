@@ -53,13 +53,16 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
     <div className="flex flex-col gap-8">
       <PageHeader
         title={`${r.property.name}: ${formatDateBr(r.checkIn)} → ${formatDateBr(r.checkOut)}`}
-        trail={[{ label: "Calendário", href: `/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}` }, { label: "Reserva" }]}
+        trail={[{ label: "Reservas", href: "/reservas" }, { label: "Reserva" }]}
         description={
           <div className="flex flex-col gap-1 text-sm">
             <p>
               {nights} {nights === 1 ? "noite" : "noites"} · {r.guests} {r.guests === 1 ? "hóspede" : "hóspedes"} · <ChannelIcon icon={icons[r.channel]} className="mr-1 size-3.5 align-[-2px]" />{r.channel} · check-in {r.property.checkinTime}, check-out {r.property.checkoutTime}
               {r.grossAmountCents !== undefined ? ` · ${formatCurrency(r.grossAmountCents)}` : ""}
             </p>
+            <Link href={`/calendario?view=mes&month=${r.checkIn.slice(0, 7)}&imoveis=${r.property.id}`} className="text-primary w-fit font-semibold underline-offset-4 hover:underline">
+              Ver no calendário
+            </Link>
             {r.cancelled ? <p className="text-destructive font-semibold">Reserva cancelada: as datas estão livres.</p> : null}
           </div>
         }

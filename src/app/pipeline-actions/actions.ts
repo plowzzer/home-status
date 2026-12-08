@@ -14,10 +14,10 @@ async function actor(): Promise<Actor> {
   return { id: u.id, role: u.role };
 }
 
+/** Atualiza a esteira também quando falha: nas ações sem formulário, é o que tira da tela o que já não existe. */
 function response(r: { ok: true } | Failure): FormState {
-  if (!r.ok) return { error: r.message };
   revalidatePath("/esteira");
-  return { done: true };
+  return r.ok ? { done: true } : { error: r.message };
 }
 
 export async function saveStageAction(propertyId: number, stageId: number | null, _: FormState, d: FormData): Promise<FormState> {

@@ -70,6 +70,12 @@ describe("comodidades", () => {
     expect(amenity("Caiaque")).toBeUndefined();
   });
 
+  it("não remove item da lista pronta", () => {
+    ok(saveAmenities(s.db, s.owner, s.houseId, [{ key: "hair_dryer", id: null, status: "yes", note: "" }]));
+    expect(removeAmenity(s.db, s.owner, amenity("Secador de cabelo")!.id!)).toMatchObject({ reason: "not_found" });
+    expect(amenity("Secador de cabelo")?.status).toBe("yes");
+  });
+
   it("não altera item acrescentado de outro imóvel", () => {
     ok(addAmenity(s.db, s.owner, s.houseId, { category: "outdoor", name: "Caiaque", note: "" }));
     ok(saveAmenities(s.db, s.owner, s.apartmentId, [{ key: null, id: amenity("Caiaque")!.id, status: "no", note: "" }]));

@@ -16,7 +16,7 @@ beforeEach(() => {
 const board = () => ok(getBoard(s.db, s.owner, s.houseId, TODAY));
 const card = () => board().cards.find((c) => c.reservationId === reservationId);
 
-describe("quadro", () => {
+describe("esteira", () => {
   it("cada imóvel tem a sua esteira e a reserva nova começa na primeira etapa", () => {
     expect(board().stages.map((e) => e.name)[0]).toBe("Reservou");
     expect(card()?.stageId).toBe(board().stages[0].id);
@@ -52,6 +52,27 @@ describe("quadro", () => {
     const other = ok(getBoard(s.db, s.owner, s.apartmentId, TODAY)).stages[0];
     expect(moveCard(s.db, s.owner, reservationId, other.id)).toMatchObject({ reason: "not_found" });
     expect(setTaskDone(s.db, s.owner, reservationId, other.tasks[0].id, true)).toMatchObject({ reason: "not_found" });
+  });
+});
+
+describe("limites", () => {
+  it("encerrada só aparece na lista até 90 dias depois da saída", () => {
+    ok(setCardClosed(s.db, s.owner, reservationId, true));
+    expect(ok(getBoard(s.db, s.owner, s.houseId, "2027-03-23")).closed).toHaveLength(1);
+    expect(ok(getBoard(s.db, s.owner, s.houseId, "2027-03-24")).closed).toHaveLength(0);
+  });
+
+  it("não passa de 12 etapas", () => {
+    const add = (name: string) => saveStage(s.db, s.owner, s.houseId, { name, tasks: "", templateId: null });
+    for (let i = board().stages.length; i < 12; i++) ok(add(`Etapa ${i}`));
+    expect(add("Treze")).toMatchObject({ ok: false });
+  });
+
+  it("empurrar a primeira para antes ou a última para depois não muda nada", () => {
+    const before = board().stages.map((e) => e.id);
+    ok(moveStage(s.db, s.owner, before[0], -1));
+    ok(moveStage(s.db, s.owner, before[before.length - 1], 1));
+    expect(board().stages.map((e) => e.id)).toEqual(before);
   });
 });
 

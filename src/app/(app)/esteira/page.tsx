@@ -39,7 +39,7 @@ function StageFields({ stage, templates }: { stage?: Stage; templates: MessageTe
       <Field label="Tarefas (uma por linha)">
         <textarea name="tasks" defaultValue={stage?.tasks.map((t) => t.title).join("\n")} rows={5} className={textareaClass} />
       </Field>
-      <Field label="Mensagem pronta (opcional)">
+      <Field label="Modelo de mensagem (opcional)">
         <SelectInput name="template" defaultValue={stage?.templateId ?? ""}>
           <option value="">Nenhuma</option>
           {templates.map((t) => (
