@@ -33,23 +33,30 @@ async function Content() {
   const properties = listProperties(db, me);
   return (
     <div className="flex flex-col gap-8">
-      <SettingsTabs current="/configuracoes/usuarios" />
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <FormDrawer trigger={<><UserPlus aria-hidden /> Convidar alguém</>} title="Convidar alguém" description="A pessoa cria a própria senha pelo link do convite.">
-          <Form action={inviteAction} buttonLabel="Criar convite">
-            <Field label="E-mail">
-              <TextInput name="email" type="email" required />
-            </Field>
-            <Field label="Papel">
-              <SelectInput name="role" defaultValue="staff">
-                <option value="manager">Gestor</option>
-                <option value="staff">Equipe</option>
-              </SelectInput>
-            </Field>
-          </Form>
-        </FormDrawer>
-      </div>
-
+      <SettingsTabs
+        current="/configuracoes/usuarios"
+        actions={[
+          {
+            label: "Convidar alguém",
+            icon: <UserPlus aria-hidden />,
+            element: (
+              <FormDrawer trigger={<><UserPlus aria-hidden /> Convidar alguém</>} title="Convidar alguém" description="A pessoa cria a própria senha pelo link do convite.">
+                <Form action={inviteAction} buttonLabel="Criar convite">
+                  <Field label="E-mail">
+                    <TextInput name="email" type="email" required />
+                  </Field>
+                  <Field label="Papel">
+                    <SelectInput name="role" defaultValue="staff">
+                      <option value="manager">Gestor</option>
+                      <option value="staff">Equipe</option>
+                    </SelectInput>
+                  </Field>
+                </Form>
+              </FormDrawer>
+            ),
+          },
+        ]}
+      />
       {invitations.length > 0 ? (
         <ul className="text-muted-foreground text-sm">
           {invitations.map((c) => (

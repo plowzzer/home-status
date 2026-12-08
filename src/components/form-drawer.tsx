@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer";
 import { X } from "lucide-react";
+import { HeaderMenuContext, useHeaderMenuItem } from "@/components/header-actions";
 import { buttonVariants } from "@/components/ui/button";
 
 const CloseDrawerContext = createContext<(() => void) | null>(null);
@@ -21,20 +22,24 @@ export function FormDrawer({
   title,
   description,
   variant = "default",
-  size = "default",
+  size = "pill",
+  triggerClassName,
   children,
 }: {
   trigger: ReactNode;
   title: string;
   description?: string;
   variant?: "default" | "outline" | "ghost" | "secondary";
-  size?: "default" | "sm" | "lg";
+  size?: "pill" | "sm";
+  /** Para um gatilho que não é um botão comum (um cartão, um ícone): troca o estilo inteiro. */
+  triggerClassName?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const inHeaderMenu = useHeaderMenuItem(useCallback(() => setOpen(true), []));
   return (
     <Drawer side="right" open={open} onOpenChange={setOpen} preventEdgeSwipe>
-      <DrawerTrigger className={buttonVariants({ variant, size })}>{trigger}</DrawerTrigger>
+      <DrawerTrigger className={triggerClassName ?? buttonVariants({ variant, size, className: inHeaderMenu ? "max-sm:hidden" : undefined })}>{trigger}</DrawerTrigger>
       <DrawerBackdrop className="bg-black/30" />
       <DrawerContent className="bg-card flex h-dvh w-[min(30rem,100vw)] flex-col border-l shadow-xl outline-none">
         <div className="flex items-start gap-3 border-b p-5">
@@ -47,7 +52,10 @@ export function FormDrawer({
           </DrawerClose>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          <CloseDrawerContext.Provider value={() => setOpen(false)}>{children}</CloseDrawerContext.Provider>
+          {/* Painéis abertos daqui de dentro não são botões do cabeçalho. */}
+          <HeaderMenuContext.Provider value={null}>
+            <CloseDrawerContext.Provider value={() => setOpen(false)}>{children}</CloseDrawerContext.Provider>
+          </HeaderMenuContext.Provider>
         </div>
       </DrawerContent>
     </Drawer>

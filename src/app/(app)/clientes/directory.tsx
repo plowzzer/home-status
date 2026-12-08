@@ -17,6 +17,7 @@ import { formatCurrency } from "@/lib/domain/money";
 import { formatShortPeriod } from "@/lib/domain/reservation-summary";
 import { NewReservation } from "../reservas/new-reservation";
 import { CustomerFields } from "./customer-fields";
+import { PageHeader } from "@/components/page-header";
 
 const card = "bg-card rounded-2xl border shadow-sm";
 
@@ -40,19 +41,24 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-3xl font-extrabold tracking-tight">Clientes</h1>
-          <p className="text-muted-foreground">Quem já se hospedou. Cliente é opcional em cada reserva.</p>
-        </div>
-        {can(role, "customer", "write") ? (
-          <FormDrawer trigger={<><Plus aria-hidden /> Novo cliente</>} title="Novo cliente" description="Só o nome é obrigatório.">
-            <Form action={createCustomerAction} buttonLabel="Cadastrar cliente">
-              <CustomerFields />
-            </Form>
-          </FormDrawer>
-        ) : null}
-      </div>
+      <PageHeader
+        title="Clientes"
+        trail={selectedId !== undefined && detail ? [{ label: "Clientes", href: "/clientes" }, { label: detail.customer.name }] : [{ label: "Clientes" }]}
+        description="Quem já se hospedou. Cliente é opcional em cada reserva."
+        actions={[
+          can(role, "customer", "write") && {
+            label: "Novo cliente",
+            icon: <Plus aria-hidden />,
+            element: (
+              <FormDrawer trigger={<><Plus aria-hidden /> Novo cliente</>} title="Novo cliente" description="Só o nome é obrigatório.">
+                <Form action={createCustomerAction} buttonLabel="Cadastrar cliente">
+                  <CustomerFields />
+                </Form>
+              </FormDrawer>
+            ),
+          },
+        ]}
+      />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(16rem,22rem)_1fr]">
         <section className={`${card} overflow-hidden`} aria-label="Lista de clientes">

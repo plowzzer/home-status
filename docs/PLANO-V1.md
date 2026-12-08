@@ -94,6 +94,10 @@ Fontes lidas em 2026-12-06: [ui-sdk.dev/docs](https://ui-sdk.dev/docs) e [shadcn
 
 **Ajuste de interface (2026-12-06), seguindo o fluxo de telas do desenho:** o **Calendário** é da conta toda (todos os imóveis, com filtro de vários imóveis), em **Quinzena** (uma linha por imóvel, preço da noite abaixo das faixas) ou **Mês** (semanas de segunda a domingo; com um imóvel só mostra o preço de cada noite). Reservas e bloqueios são faixas coloridas por canal; reserva abre o detalhe. Criar e editar abre em **painel lateral** (drawer): Nova reserva, Bloquear datas, imóvel, ajuste de preço, cliente, desistência, anotação, modelo, convite. **Reservas** ganhou lugar próprio (`/reservas`: próximas, passadas e canceladas) e a reserva só é lançada pelo painel "Nova reserva" (botão no Calendário e em Reservas). Ajustes de preço passaram para **Imóveis e preços**. Ainda fora desta fase, como no plano: Esta semana, Revisar iCal, Feedbacks, Itens.
 
+**Ficha do imóvel e Fotos (2026-12-07):** cada **Imóvel** ganhou uma página (`/imoveis/[id]`) com o básico (tipo, endereço, capacidade, totais de quartos, camas e banheiros), **Comodidades** (lista pronta nas categorias do Airbnb mais acessibilidade, com itens próprios), textos, acessos e **Fotos** com capa e legenda (ADR 0005). "Copiar ficha" gera o texto completo, inclusive senhas e códigos, para colar numa IA externa; IA integrada ficou para depois. Cômodos não são cadastrados um a um. Só o Dono edita; Gestor e Equipe liberada veem tudo.
+
+**Esteira (2026-12-07):** área nova (`/esteira`), um quadro por **Imóvel** em que cada **Reserva** é um cartão que o Dono ou o Gestor move entre **Etapas** (arrastando ou por botão). Etapas, **Tarefas** e o **Modelo de mensagem** de cada uma são editados só pelo Dono; há uma sugestão pronta para começar. Sem prazos nem movimento automático, sem cartões antes da reserva e sem acesso da Equipe. O quadro mostra as reservas não canceladas com saída nos últimos 30 dias ou no futuro, mais as que já foram movidas e não encerradas.
+
 ## Fase 4 — Financeiro
 
 **Entrega:** o livro de entradas e saídas com relatórios por imóvel, mês e canal. Ver [ADR 0003](adr/0003-caixa-com-taxa-da-plataforma-como-saida.md).
@@ -146,7 +150,7 @@ Decisões:
 
 ## Fase 7 — Endurecimento e documentação de deploy
 
-- Backup consistente do SQLite (comando de backup online, não cópia do arquivo em uso) e script de restauração.
+- Backup consistente do SQLite (comando de backup online, não cópia do arquivo em uso) e da pasta de fotos, com script de restauração.
 - Exportar e apagar os dados de um **Cliente** (LGPD).
 - Cabeçalhos de segurança, cookies seguros, limites de taxa na rota pública do iCal.
 - Documentação de deploy: `docker-compose` com Caddy (domínio e HTTPS automático), variáveis, backup agendado.

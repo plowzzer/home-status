@@ -10,6 +10,8 @@ import { groupByCheckInMonth } from "@/lib/domain/reservation-summary";
 import { listReservations, RESERVATION_SCOPES, type ReservationScope } from "@/lib/reservations/service";
 import { NewReservation } from "./new-reservation";
 import { ReservationCard } from "./reservation-card";
+import { PageHeader } from "@/components/page-header";
+import { Plus } from "lucide-react";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -55,10 +57,16 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="flex-1 text-2xl font-extrabold tracking-tight">Reservas</h1>
-        {canReserve && active.length > 0 ? (
-          <NewReservation
+      <PageHeader
+        title="Reservas"
+        trail={[{ label: "Reservas" }]}
+        actions={[
+          canReserve &&
+            active.length > 0 && {
+              label: "Nova reserva",
+              icon: <Plus aria-hidden />,
+              element: (
+                <NewReservation
             properties={active}
             channels={reservationChannels(db)}
             customers={can(role, "customer", "read") ? customerOptions(db, u) : []}
@@ -68,8 +76,10 @@ async function Content({ searchParams }: Pick<PageProps<"/reservas">, "searchPar
             canCreateCustomer={can(role, "customer", "write")}
             canAddNote={can(role, "note", "write")}
           />
-        ) : null}
-      </div>
+              ),
+            },
+        ]}
+      />
 
       <nav aria-label="Situação" className="flex flex-wrap gap-2">
         {RESERVATION_SCOPES.map((s) => (

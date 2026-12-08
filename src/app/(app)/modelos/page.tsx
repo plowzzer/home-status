@@ -11,6 +11,7 @@ import { requireAccess } from "@/lib/access/session";
 import { listProperties } from "@/lib/calendar/service";
 import { TEMPLATE_FIELDS } from "@/lib/domain/messages";
 import { listTemplates, type MessageTemplate } from "@/lib/messages/service";
+import { PageHeader } from "@/components/page-header";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -48,7 +49,7 @@ async function Content() {
   const templates = result.ok ? result.templates : [];
   return (
     <div className="flex flex-col gap-8">
-      <h1 className="text-2xl font-extrabold tracking-tight">Modelos de mensagem</h1>
+      <PageHeader title="Modelos de mensagem" trail={[{ label: "Modelos de mensagem" }]} />
 
       <section aria-labelledby="campos" className="bg-card flex flex-col gap-2 rounded-lg border p-4 text-sm">
         <h2 id="campos" className="font-bold">

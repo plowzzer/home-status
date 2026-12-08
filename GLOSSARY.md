@@ -10,6 +10,18 @@ Sistema self-hosted para quem aluga imóveis por temporada em vários canais (Ai
 A unidade alugável do sistema: sempre a propriedade inteira, nunca partes dela.
 _Avoid_: Propriedade, unidade, anúncio, listing, quarto
 
+**Ficha do imóvel**:
+Tudo que se sabe sobre um **Imóvel** para responder uma pergunta sobre ele: capacidade e totais de cômodos e camas, **Comodidades**, textos (guia da casa, regras, chegada, região), acessos (senha do Wi-Fi, códigos) e **Fotos**.
+_Avoid_: Anúncio, descrição, cadastro completo
+
+**Comodidade**:
+Algo que um **Imóvel** oferece a quem se hospeda, marcado como tem, não tem ou não informado, com observação opcional. Vem de uma lista pronta ou é acrescentada pelo **Usuário**. Não tem quantidade nem estado: isso é o **Item**.
+_Avoid_: Amenidade, recurso
+
+**Foto**:
+Imagem de um **Imóvel**, com legenda opcional. Uma delas é a capa.
+_Avoid_: Imagem, anexo
+
 **Preço-base**:
 O valor da noite de um **Imóvel** quando nenhum **Ajuste de preço** nem **Regra de preço** se aplica.
 _Avoid_: Tarifa, diária padrão
@@ -59,6 +71,20 @@ _Avoid_: Mensagem, conversa
 **Modelo de mensagem**:
 Texto pronto de um **Imóvel**, preenchido com dados da **Reserva**, para você copiar e colar na plataforma.
 _Avoid_: Template, resposta rápida
+
+### Esteira
+
+**Esteira**:
+O fluxo de um **Imóvel** por onde cada **Reserva** passa, da hora em que é lançada até não restar nada a fazer. Cada **Imóvel** tem a sua, com as próprias **Etapas**.
+_Avoid_: Kanban, funil, pipeline, quadro
+
+**Etapa**:
+Um passo da **Esteira**, com **Tarefas** e, se quiser, um **Modelo de mensagem**. A **Reserva** muda de Etapa quando alguém a move, e pode andar com Tarefas por marcar.
+_Avoid_: Coluna, status, fase
+
+**Tarefa**:
+Algo a fazer numa **Etapa**, marcado como feito em cada **Reserva**.
+_Avoid_: Checklist, item, to-do
 
 ### Feedback
 
@@ -114,9 +140,13 @@ _Avoid_: Permissão, perfil, role
 
 ## Relationships
 
+- Um **Imóvel** tem uma **Ficha do imóvel**, com muitas **Comodidades** e **Fotos**
 - Um **Imóvel** tem muitas **Reservas**, **Bloqueios**, **Ajustes de preço**, **Regras de preço**, **Itens** e **Modelos de mensagem**
 - Uma **Reserva** vem de exatamente um **Canal**, pertence a um **Imóvel** e pode ter um **Cliente**
 - Uma **Reserva** tem muitas **Anotações** e no máximo um **Feedback**
 - Uma **Reserva** pode virar uma **Desistência**
+- Um **Imóvel** tem uma **Esteira** de muitas **Etapas**, cada uma com muitas **Tarefas**
+- Uma **Reserva** está em uma **Etapa** por vez, até ser encerrada
 - Um **Feedback** tem muitos **Temas**
-- Um **Lançamento** pode se ligar a um **Imóvel** e a uma **Reserva**- Um **Usuário** tem um **Papel** e, se for Equipe, acessa só alguns **Imóveis**
+- Um **Lançamento** pode se ligar a um **Imóvel** e a uma **Reserva**
+- Um **Usuário** tem um **Papel** e, se for Equipe, acessa só alguns **Imóveis**
