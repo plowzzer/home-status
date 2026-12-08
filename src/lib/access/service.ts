@@ -1,4 +1,4 @@
-import { and, count, desc, eq, gt, inArray, isNull, lt } from "drizzle-orm";
+import { and, count, desc, eq, gt, inArray, isNull, lt, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { session, loginAttempt, accessToken, user } from "@/db/schema";
 import { WINDOW_MS, checkAttempts } from "./limit";
@@ -262,7 +262,7 @@ export async function resetPassword(
         .where(and(eq(accessToken.id, r.id), isNull(accessToken.usedAt)))
         .run();
       if (consumed.changes === 0) return { ok: false as const, reason: "invalid" as const };
-      tx.update(user).set({ passwordHash }).where(eq(user.id, userId)).run();
+      tx.update(user).set({ passwordHash, mustChangePassword: false }).where(eq(user.id, userId)).run();
       tx.delete(session).where(eq(session.userId, userId)).run(); // quem estava logado precisa entrar de novo
       tx.delete(loginAttempt).where(eq(loginAttempt.key, r.email)).run();
       return { ok: true as const };
@@ -271,7 +271,88 @@ export async function resetPassword(
   );
 }
 
+// ---------- a própria conta ----------
+
+type AccountResult = { ok: true } | { ok: false; message: string };
+
+/**
+ * Confirma a senha de quem já está logado, antes de algo sensível. Tem o mesmo limite de tentativas do login, em
+ * contagem separada: quem se apossar de uma sessão não consegue adivinhar a senha, nem bloquear o login do dono dela.
+ */
+export async function confirmPassword(db: Db, userId: number, password: string, now = new Date()): Promise<AccountResult> {
+  const key = `confirm:${userId}`;
+  const failures = db
+    .select({ attemptedAt: loginAttempt.attemptedAt })
+    .from(loginAttempt)
+    .where(and(eq(loginAttempt.key, key), gt(loginAttempt.attemptedAt, new Date(now.getTime() - WINDOW_MS))))
+    .all()
+    .map((f) => f.attemptedAt);
+  if (checkAttempts(failures, now).blocked) return { ok: false, message: "Muitas tentativas. Aguarde alguns minutos e tente de novo." };
+  const u = db.select().from(user).where(eq(user.id, userId)).get();
+  if (!u || !(await verifyPassword(password, u.passwordHash))) {
+    db.insert(loginAttempt).values({ key, attemptedAt: now }).run();
+    return { ok: false, message: "Senha atual incorreta." };
+  }
+  db.delete(loginAttempt).where(eq(loginAttempt.key, key)).run();
+  return { ok: true };
+}
+
+/** Troca a própria senha. As outras sessões do usuário caem; a atual (`token`) continua. */
+export async function changePassword(
+  db: Db,
+  secret: string,
+  userId: number,
+  token: string,
+  data: { current: string; next: string },
+  now = new Date(),
+): Promise<AccountResult> {
+  const confirmed = await confirmPassword(db, userId, data.current, now);
+  if (!confirmed.ok) return confirmed;
+  const u = db.select().from(user).where(eq(user.id, userId)).get()!;
+  const error = validatePassword(data.next, u.email);
+  if (error) return { ok: false, message: error };
+  if (data.next === data.current) return { ok: false, message: "A nova senha precisa ser diferente da atual." };
+  const passwordHash = await generateHash(data.next);
+  db.transaction((tx) => {
+    tx.update(user).set({ passwordHash, mustChangePassword: false }).where(eq(user.id, userId)).run();
+    tx.delete(session).where(and(eq(session.userId, userId), ne(session.id, tokenHash(token, secret)))).run();
+    tx.update(accessToken).set({ usedAt: now }).where(and(eq(accessToken.userId, userId), isNull(accessToken.usedAt))).run();
+  });
+  return { ok: true };
+}
+
+export async function changeEmail(db: Db, userId: number, data: { email: string; password: string }, now = new Date()): Promise<AccountResult> {
+  const confirmed = await confirmPassword(db, userId, data.password, now);
+  if (!confirmed.ok) return confirmed;
+  const email = normalizeEmail(data.email);
+  if (!isValidEmail(email)) return { ok: false, message: "Informe um e-mail válido." };
+  return db.transaction(
+    (tx) => {
+      const holder = tx.select({ id: user.id }).from(user).where(eq(user.email, email)).get();
+      if (holder) return { ok: false as const, message: holder.id === userId ? "Esse já é o seu e-mail." : "Já existe um usuário com esse e-mail." };
+      tx.update(user).set({ email }).where(eq(user.id, userId)).run();
+      // Links pendentes ficam presos ao endereço antigo (e um convite para o novo já não serve): todos caem.
+      tx.update(accessToken).set({ usedAt: now }).where(and(eq(accessToken.userId, userId), isNull(accessToken.usedAt))).run();
+      tx.update(accessToken).set({ usedAt: now }).where(and(eq(accessToken.email, email), isNull(accessToken.usedAt))).run();
+      return { ok: true as const };
+    },
+    { behavior: "immediate" },
+  );
+}
+
 // ---------- gestão de usuários (só o Dono) ----------
+
+/** Pede (ou cancela o pedido) que outro usuário troque a senha no próximo acesso. */
+export function requirePasswordChange(
+  db: Db,
+  targetId: number,
+  required: boolean,
+  byId: number,
+): { ok: true } | { ok: false; reason: "own_user" | "not_found" } {
+  if (targetId === byId) return { ok: false, reason: "own_user" };
+  const changed = db.update(user).set({ mustChangePassword: required }).where(eq(user.id, targetId)).run().changes;
+  return changed ? { ok: true } : { ok: false, reason: "not_found" };
+}
 
 export function listUsers(db: Db): PublicUser[] {
   return db.select().from(user).orderBy(user.name).all().map(toPublicUser);

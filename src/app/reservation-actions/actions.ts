@@ -82,6 +82,7 @@ export async function saveStayDetailsAction(reservationId: number, _: FormState,
     carPlate: text(d, "car_plate"),
     carModel: text(d, "car_model"),
     customerNotStaying: d.get("not_staying") === "on",
+    guests: d.has("guests") ? Number(d.get("guests")) : undefined,
   });
   return response(r, "Lista de hóspedes atualizada.");
 }

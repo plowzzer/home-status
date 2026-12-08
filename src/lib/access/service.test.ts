@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { createDb, type Db } from "@/db/client";
 import { applyMigrations } from "@/db/migrate";
+import { ok } from "@/lib/testing/helpers";
 import * as s from "./service";
 
 const SECRET = "segredo-de-teste-com-mais-de-32-caracteres";
@@ -219,5 +220,71 @@ describe("gestão de usuários", () => {
     expect(s.listUsers(db).map((u) => u.email)).toEqual(["ana@exemplo.com"]);
     expect(s.listPendingInvitations(db, later(MIN)).map((c) => c.email)).toEqual(["lia@exemplo.com"]);
     expect(s.listPendingInvitations(db, later(8 * DAY))).toEqual([]);
+  });
+});
+
+describe("a própria conta", () => {
+  const NEW = "outra-senha-456789";
+  const login = async (email: string, password: string) => s.signIn(db, SECRET, { email, password }, t0);
+
+  async function loggedIn() {
+    const u = await owner();
+    const here = await login(u.email, PASSWORD);
+    const there = await login(u.email, PASSWORD);
+    if (!here.ok || !there.ok) throw new Error("login falhou");
+    return { u, here: here.token, there: there.token };
+  }
+
+  it("troca a senha, mantendo só a sessão atual", async () => {
+    const { u, here, there } = await loggedIn();
+    expect((await s.changePassword(db, SECRET, u.id, here, { current: "errada-errada", next: NEW }, t0)).ok).toBe(false);
+    expect((await s.changePassword(db, SECRET, u.id, here, { current: PASSWORD, next: PASSWORD }, t0)).ok).toBe(false);
+    expect(await s.changePassword(db, SECRET, u.id, here, { current: PASSWORD, next: NEW }, t0)).toEqual({ ok: true });
+    expect(s.userByToken(db, SECRET, here, t0)?.id).toBe(u.id);
+    expect(s.userByToken(db, SECRET, there, t0)).toBeNull();
+    expect((await login(u.email, PASSWORD)).ok).toBe(false);
+    expect((await login(u.email, NEW)).ok).toBe(true);
+  });
+
+  it("limita as tentativas de adivinhar a senha atual, sem bloquear o login", async () => {
+    const { u } = await loggedIn();
+    for (let i = 0; i < 5; i++) await s.confirmPassword(db, u.id, "errada-errada", t0);
+    expect((await s.confirmPassword(db, u.id, PASSWORD, t0)).ok).toBe(false);
+    expect((await login(u.email, PASSWORD)).ok).toBe(true);
+  });
+
+  it("troca o e-mail com a senha, recusando um já usado, e derruba os links pendentes", async () => {
+    const { u } = await loggedIn();
+    const invitation = await s.createInvitation(db, SECRET, { email: "bia@exemplo.com", role: "staff", byId: u.id }, t0);
+    if (!invitation.ok) throw new Error("convite falhou");
+    ok(await s.acceptInvitation(db, SECRET, invitation.token, { name: "Bia", password: PASSWORD }, t0));
+    const recovery = await s.createRecovery(db, SECRET, u.email, t0);
+
+    expect((await s.changeEmail(db, u.id, { email: "novo@exemplo.com", password: "errada-errada" }, t0)).ok).toBe(false);
+    expect((await s.changeEmail(db, u.id, { email: "BIA@exemplo.com", password: PASSWORD }, t0)).ok).toBe(false);
+    expect(await s.changeEmail(db, u.id, { email: " Novo@Exemplo.com ", password: PASSWORD }, t0)).toEqual({ ok: true });
+    expect((await login("novo@exemplo.com", PASSWORD)).ok).toBe(true);
+    expect(s.readToken(db, SECRET, recovery!.token, "recovery", t0)).toBeNull();
+  });
+
+  it("o pedido de troca vale para os outros e some quando a senha muda", async () => {
+    const { u } = await loggedIn();
+    const invitation = await s.createInvitation(db, SECRET, { email: "bia@exemplo.com", role: "staff", byId: u.id }, t0);
+    if (!invitation.ok) throw new Error("convite falhou");
+    const bia = ok(await s.acceptInvitation(db, SECRET, invitation.token, { name: "Bia", password: PASSWORD }, t0)).user;
+    const session = await login(bia.email, PASSWORD);
+    if (!session.ok) throw new Error("login falhou");
+    const pending = () => s.userByToken(db, SECRET, session.token, t0)?.mustChangePassword;
+
+    expect(s.requirePasswordChange(db, u.id, true, u.id)).toEqual({ ok: false, reason: "own_user" });
+    expect(s.requirePasswordChange(db, bia.id, true, u.id)).toEqual({ ok: true });
+    expect(pending()).toBe(true);
+    ok(await s.changePassword(db, SECRET, bia.id, session.token, { current: PASSWORD, next: NEW }, t0));
+    expect(pending()).toBe(false);
+
+    s.requirePasswordChange(db, bia.id, true, u.id);
+    const recovery = s.createRecoveryFor(db, SECRET, bia.id, u.id, t0)!;
+    ok(await s.resetPassword(db, SECRET, recovery.token, "mais-uma-senha-000", t0));
+    expect(s.listUsers(db).find((x) => x.id === bia.id)?.mustChangePassword).toBe(false);
   });
 });

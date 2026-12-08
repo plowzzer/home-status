@@ -10,8 +10,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/fotos
   const photo = readPhoto(getDb(), u, Number((await params).id));
   if (!photo) return new Response(null, { status: 404 });
   // O navegador guarda a foto, mas pergunta antes de mostrar de novo: quem perdeu o acesso ou saiu deixa de vê-la.
-  // Uma foto nunca muda e o id não se repete, então o próprio id serve de ETag.
-  const etag = `"foto-${(await params).id}"`;
+  // Uma foto nunca muda e o nome do arquivo não se repete, nem depois de importar um backup: ele serve de ETag.
+  const etag = `"${photo.file}"`;
   const cache = { "Cache-Control": "private, no-cache", ETag: etag };
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: cache });
   return new Response(photo.bytes, { headers: { ...cache, "Content-Type": photo.mime, "X-Content-Type-Options": "nosniff" } });

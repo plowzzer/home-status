@@ -8,6 +8,9 @@ import { ROLES, type Role } from "@/lib/access/policies";
 import { sessionSecret } from "@/lib/access/secret";
 import {
   acceptInvitation,
+  changeEmail,
+  changePassword,
+  requirePasswordChange,
   createInvitation,
   createOwner,
   createRecovery,
@@ -16,7 +19,7 @@ import {
   signIn,
   resetPassword,
 } from "@/lib/access/service";
-import { requireAccess, startSession, signOut, urlBase } from "@/lib/access/session";
+import { requireAccess, requireUser, sessionToken, sessionUser, startSession, signOut, urlBase } from "@/lib/access/session";
 import type { FormState } from "./state";
 
 const text = (d: FormData, field: string) => String(d.get(field) ?? "");
@@ -89,12 +92,42 @@ export async function resetPasswordAction(token: string, _: FormState, d: FormDa
   if (text(d, "password") !== text(d, "confirmation")) return { error: "As senhas não são iguais." };
   const r = await resetPassword(getDb(), secret(), token, text(d, "password"));
   if (!r.ok) return { error: r.reason === "dados" ? r.message : "Este link não vale mais. Peça um novo." };
-  redirect("/entrar?redefinida=1");
+  redirect("/entrar?reset=1");
 }
 
 export async function signOutAction(): Promise<void> {
   await signOut();
   redirect("/entrar");
+}
+
+// ---- A própria conta ----
+
+async function newPassword(userId: number, d: FormData) {
+  if (text(d, "password") !== text(d, "confirmation")) return { ok: false as const, message: "As senhas não são iguais." };
+  return changePassword(getDb(), secret(), userId, await sessionToken(), { current: text(d, "current"), next: text(d, "password") });
+}
+
+export async function changePasswordAction(_: FormState, d: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const r = await newPassword(me.id, d);
+  return r.ok ? { warning: "Senha alterada. Nos outros aparelhos será preciso entrar de novo." } : { error: r.message };
+}
+
+/** A troca que o Dono pediu. Não usa requireUser, que mandaria de volta para esta mesma tela. */
+export async function requiredPasswordChangeAction(_: FormState, d: FormData): Promise<FormState> {
+  const me = await sessionUser();
+  if (!me) redirect("/entrar");
+  const r = await newPassword(me.id, d);
+  if (!r.ok) return { error: r.message };
+  redirect("/");
+}
+
+export async function changeEmailAction(_: FormState, d: FormData): Promise<FormState> {
+  const me = await requireUser();
+  const r = await changeEmail(getDb(), me.id, { email: text(d, "email"), password: text(d, "current") });
+  if (!r.ok) return { error: r.message };
+  revalidatePath("/", "layout");
+  return { warning: "E-mail alterado. Use o novo no próximo login." };
 }
 
 // ---- Gestão de usuários (só o Dono: exigirPode("usuarios", "escrever")) ----
@@ -132,5 +165,11 @@ export async function generateRecoveryLinkAction(userId: number): Promise<FormSt
 export async function toggleActiveAction(userId: number, activate: boolean): Promise<void> {
   const me = await requireAccess("users", "write");
   setActive(getDb(), userId, activate, me.id);
+  revalidatePath("/configuracoes/usuarios");
+}
+
+export async function requirePasswordChangeAction(userId: number, required: boolean): Promise<void> {
+  const me = await requireAccess("users", "write");
+  requirePasswordChange(getDb(), userId, required, me.id);
   revalidatePath("/configuracoes/usuarios");
 }

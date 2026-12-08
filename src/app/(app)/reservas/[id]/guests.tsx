@@ -4,6 +4,7 @@ import { CopyButton } from "@/app/access/copy-button";
 import { addCompanionAction, removeCompanionAction, repeatCompanionsAction, saveStayDetailsAction, updateCompanionAction } from "@/app/reservation-actions/actions";
 import { FormDrawer } from "@/components/form-drawer";
 import { MaskedInput } from "@/components/masked-input";
+import { NumberField } from "@/components/number-field";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import type { DateString } from "@/lib/domain/dates";
@@ -14,6 +15,7 @@ import type { ReservationDetail } from "@/lib/reservations/service";
 export function Guests({
   reservationId,
   checkIn,
+  guests,
   list,
   hasCustomer,
   cancelled,
@@ -21,13 +23,17 @@ export function Guests({
 }: {
   reservationId: number;
   checkIn: DateString;
+  /** O número de hóspedes da Reserva, que pode ser maior que o de nomes anotados. */
+  guests: number;
   list: NonNullable<ReservationDetail["guestList"]>;
   hasCustomer: boolean;
   cancelled: boolean;
   canEdit: boolean;
 }) {
   const car = carLine(list.carPlate, list.carModel);
-  const empty = !list.holder && list.companions.length === 0;
+  const named = (list.holder ? 1 : 0) + list.companions.length;
+  const empty = named === 0;
+  const missing = guests - named;
   return (
     <section aria-labelledby="hospedes" className="bg-card flex flex-col gap-3 rounded-lg border p-4">
       <div className="flex items-center gap-2">
@@ -64,6 +70,11 @@ export function Guests({
           </li>
         ))}
       </ul>
+      {!cancelled && missing > 0 ? (
+        <p className="text-sm font-semibold text-[#8a2d12]">
+          {missing === 1 ? "Falta o nome de 1 hóspede" : `Faltam os nomes de ${missing} hóspedes`}: a reserva é para {guests}.
+        </p>
+      ) : null}
       {list.customerNotStaying && hasCustomer ? <p className="text-muted-foreground text-sm">O cliente alugou, mas não vai se hospedar.</p> : null}
       {car ? <p className="text-sm">Carro: {car}</p> : null}
 
@@ -81,8 +92,9 @@ export function Guests({
               </Button>
             </form>
           ) : null}
-          <FormDrawer trigger={<><Car aria-hidden /> {hasCustomer ? "Carro e titular" : "Carro"}</>} title={hasCustomer ? "Carro e titular" : "Carro"} variant="outline" size="sm">
+          <FormDrawer trigger={<><Car aria-hidden /> Hóspedes e carro</>} title="Hóspedes e carro" variant="outline" size="sm">
             <Form action={saveStayDetailsAction.bind(null, reservationId)} buttonLabel="Salvar">
+              <NumberField name="guests" label="Número de hóspedes" min={1} max={99} defaultValue={guests} required />
               <Field label="Placa">
                 <TextInput name="car_plate" defaultValue={list.carPlate} maxLength={20} />
               </Field>

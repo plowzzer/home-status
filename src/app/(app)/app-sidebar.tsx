@@ -69,10 +69,10 @@ export function AppSidebar({ items, userName, roleLabel }: { items: NavItem[]; u
           <span aria-hidden className="bg-secondary text-secondary-foreground grid size-8 flex-none place-items-center rounded-md text-sm font-bold uppercase">
             {userName.trim().charAt(0)}
           </span>
-          <div className="min-w-0 flex-1 text-[13px] leading-tight">
+          <Link href="/conta" title="Minha conta" aria-current={pathname === "/conta" ? "page" : undefined} onClick={() => setOpenMobile(false)} className="min-w-0 flex-1 text-[13px] leading-tight underline-offset-4 hover:underline">
             <p className="truncate font-semibold">{userName}</p>
-            <p className="text-muted-foreground text-xs">{roleLabel}</p>
-          </div>
+            <p className="text-muted-foreground text-xs">{roleLabel} · Minha conta</p>
+          </Link>
           <form action={signOutAction}>
             <Button type="submit" variant="ghost" size="icon" aria-label="Sair" title="Sair">
               <LogOut aria-hidden />
@@ -87,7 +87,7 @@ export function AppSidebar({ items, userName, roleLabel }: { items: NavItem[]; u
 /** Barra do topo: abre e fecha o menu e diz em que parte do sistema se está. */
 export function SiteHeader({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
-  const section = items.find((i) => isCurrent(pathname, i.href))?.label ?? "Gestão de Imóveis";
+  const section = items.find((i) => isCurrent(pathname, i.href))?.label ?? (pathname === "/conta" ? "Minha conta" : "Gestão de Imóveis");
   return (
     <header className="bg-background/90 sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-3 backdrop-blur md:static md:rounded-t-xl md:px-4">
       <SidebarTrigger className="size-10 md:size-8" />

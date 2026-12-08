@@ -61,11 +61,11 @@ function visiblePhoto(db: Db, actor: Actor, id: number) {
   return row && sheetProperty(db, actor, row.propertyId) ? row : null;
 }
 
-export function readPhoto(db: Db, actor: Actor, id: number, dir = photosDir()): { mime: string; bytes: Uint8Array<ArrayBuffer> } | null {
+export function readPhoto(db: Db, actor: Actor, id: number, dir = photosDir()): { mime: string; file: string; bytes: Uint8Array<ArrayBuffer> } | null {
   const row = visiblePhoto(db, actor, id);
   if (!row) return null;
   const bytes = readPhotoFile(dir, row.file);
-  return bytes ? { mime: row.mime, bytes } : null;
+  return bytes ? { mime: row.mime, file: row.file, bytes } : null;
 }
 
 export function updatePhoto(db: Db, actor: Actor, id: number, d: { caption: string; cover: boolean }): { ok: true } | Failure {

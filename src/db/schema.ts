@@ -21,6 +21,8 @@ export const user = sqliteTable(
     passwordHash: text("password_hash").notNull(),
     role: text("role", { enum: ["owner", "manager", "staff"] }).notNull(),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
+    // O Dono pediu a troca de senha: até trocar, o Usuário não acessa o resto do app.
+    mustChangePassword: integer("must_change_password", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
   },
   (t) => [uniqueIndex("user_email_unique").on(t.email)],

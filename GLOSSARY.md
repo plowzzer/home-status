@@ -155,12 +155,16 @@ _Avoid_: Pendência, dívida
 ### Acesso
 
 **Usuário**:
-Pessoa com login no sistema, com um **Papel**.
-_Avoid_: Conta, membro
+Pessoa com login no sistema, com um **Papel**. Muda o próprio e-mail e senha na tela **Minha conta**.
+_Avoid_: Conta (fora do nome dessa tela), membro
 
 **Papel**:
 O nível de acesso de um **Usuário**: Dono (tudo), Gestor (opera reservas e vê valores, sem financeiro nem usuários) ou Equipe (só calendário e dados operacionais dos **Imóveis** liberados, incluindo a **Lista de hóspedes** com documentos; sem valores, contato nem os demais dados de **Cliente**).
 _Avoid_: Permissão, perfil, role
+
+**Backup**:
+Um arquivo com todas as informações do sistema, **Fotos** inclusive, que o Dono exporta e pode importar para substituir tudo.
+_Avoid_: Dump, exportação
 
 ## Relationships
 

@@ -1,0 +1,73 @@
+# Gestão de Imóveis no ZimaOS (também serve no CasaOS). Passo a passo em README.md, nesta pasta.
+# Antes de instalar: crie a pasta de dados e troque IP-DO-SERVIDOR abaixo.
+name: home-status
+
+services:
+  home-status:
+    image: ghcr.io/plowzzer/home-status:latest
+    container_name: home-status
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - target: 3000
+        published: "3000"
+        protocol: tcp
+    environment:
+      # Endereço pelo qual você abre o app (usado nos links de convite). Obrigatório.
+      APP_URL: http://IP-DO-SERVIDOR:3000
+      TZ: America/Sao_Paulo
+      # Opcionais: envio de convites por e-mail
+      SMTP_URL: ""
+      SMTP_FROM: ""
+    volumes:
+      - type: bind
+        source: /DATA/AppData/home-status/data
+        target: /data
+    x-casaos:
+      envs:
+        - container: APP_URL
+          description:
+            en_US: "Endereço do app, ex.: http://192.168.0.10:3000"
+        - container: TZ
+          description:
+            en_US: "Fuso usado para \"hoje\""
+        - container: SMTP_URL
+          description:
+            en_US: "Opcional. smtp://usuario:senha@servidor:587"
+        - container: SMTP_FROM
+          description:
+            en_US: "Opcional. Remetente dos e-mails"
+      ports:
+        - container: "3000"
+          description:
+            en_US: "Interface web"
+      volumes:
+        - container: /data
+          description:
+            en_US: "Banco de dados e fotos"
+
+x-casaos:
+  id: io.github.plowzzer.home-status
+  architectures:
+    - amd64
+    - arm64
+  main: home-status
+  author: plowzzer
+  developer: plowzzer
+  category: Productivity
+  title:
+    en_US: Gestão de Imóveis
+  tagline:
+    en_US: Gestor de aluguéis por temporada
+  description:
+    en_US: Reservas, hóspedes, calendário e financeiro de aluguéis por temporada, no seu servidor.
+  index: /
+  scheme: http
+  port_map: "3000"
+  tips:
+    before_install:
+      en_US: |
+        No terminal do ZimaOS, antes de instalar:
+        sudo mkdir -p /DATA/AppData/home-status/data
+        sudo chown -R 1000:1000 /DATA/AppData/home-status/data
+        Depois de instalar, crie logo a conta do Dono: quem acessar primeiro fica com ela.

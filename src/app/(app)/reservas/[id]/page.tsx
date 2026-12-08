@@ -150,7 +150,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
       </section>
 
       {r.guestList ? (
-        <Guests reservationId={r.id} checkIn={r.checkIn} list={r.guestList} hasCustomer={Boolean(r.customer)} cancelled={r.cancelled} canEdit={can(role, "guest_list", "write")} />
+        <Guests reservationId={r.id} checkIn={r.checkIn} guests={r.guests} list={r.guestList} hasCustomer={Boolean(r.customer)} cancelled={r.cancelled} canEdit={can(role, "guest_list", "write")} />
       ) : null}
 
       {r.cancellation ? (

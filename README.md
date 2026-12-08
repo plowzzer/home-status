@@ -4,6 +4,8 @@ Gestor de aluguéis por temporada (Airbnb, Booking, diretos e outros) para rodar
 
 ## Instalar no seu servidor
 
+No ZimaOS (ou CasaOS), siga o [guia do ZimaOS](deploy/zimaos/README.md).
+
 Precisa de Docker com Compose. A imagem publicada vale para amd64 e arm64.
 
 ```bash
@@ -43,7 +45,9 @@ imoveis.seudominio.com {
 
 ### Backup e restauração
 
-O backup é a pasta `/data` inteira (banco e fotos, ver [ADR 0005](docs/adr/0005-fotos-em-arquivos-ao-lado-do-banco.md)). Copie sempre a pasta toda (parte dos dados fica em `app.db-wal`, não só em `app.db`) e pare o app antes, para o banco não ser lido no meio de uma gravação:
+**Pela tela:** o Dono usa **Configurações → Backup** para exportar um `.tar.gz` com todas as informações (`app.db` e `photos/`) e para importar um deles. Importar substitui tudo, inclusive usuários e senhas, e derruba as sessões; antes, os dados atuais são guardados em `/data/antes-de-importar.tar.gz` (a importação seguinte sobrescreve essa cópia). Backups de versões anteriores são atualizados na importação; de versões mais novas, recusados. O arquivo tem dados pessoais e os códigos de acesso dos imóveis, sem criptografia.
+
+**Pelo servidor:** o backup é a pasta `/data` inteira (banco e fotos, ver [ADR 0005](docs/adr/0005-fotos-em-arquivos-ao-lado-do-banco.md)). Copie sempre a pasta toda (parte dos dados fica em `app.db-wal`, não só em `app.db`) e pare o app antes, para o banco não ser lido no meio de uma gravação:
 
 ```bash
 docker compose stop
@@ -74,7 +78,7 @@ As migrações do banco são aplicadas sozinhas na subida. Voltar para uma vers�
 
 ## Acesso e papéis
 
-No primeiro acesso o app pede para criar a conta do **Dono**. Depois, em **Configurações → Usuários**, o Dono convida Gestor e Equipe por link (7 dias). Com `SMTP_URL` configurado o convite também vai por e-mail; sem ele, o link aparece na tela para o Dono copiar. Quem esquece a senha pede um link em "Esqueci minha senha" ou o Dono gera um na lista de usuários.
+No primeiro acesso o app pede para criar a conta do **Dono**. Depois, em **Configurações → Usuários**, o Dono convida Gestor e Equipe por link (7 dias). Com `SMTP_URL` configurado o convite também vai por e-mail; sem ele, o link aparece na tela para o Dono copiar. Quem esquece a senha pede um link em "Esqueci minha senha" ou o Dono gera um na lista de usuários. Cada pessoa troca o próprio e-mail e senha em **Minha conta** (clicando no nome, no menu), e o Dono pode pedir que outra troque a senha: até trocar, ela não acessa o resto do app.
 
 O que cada **Papel** vê está numa tabela só, em `src/lib/access/policies.ts` (com teste de cada papel × recurso). Recurso novo sem linha nessa tabela fica negado para todos.
 

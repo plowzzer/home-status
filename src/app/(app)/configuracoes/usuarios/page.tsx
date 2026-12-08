@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { KeyRound, Building, UserCheck, UserPlus, UserX } from "lucide-react";
+import { KeyRound, Building, RotateCcwKey, UserCheck, UserPlus, UserX } from "lucide-react";
 import { getDb } from "@/db/client";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput, SelectInput } from "@/components/ui/field";
 import { Form } from "@/app/access/form";
 import { FormDrawer } from "@/components/form-drawer";
-import { toggleActiveAction, inviteAction, generateRecoveryLinkAction } from "@/app/access/actions";
+import { toggleActiveAction, inviteAction, generateRecoveryLinkAction, requirePasswordChangeAction } from "@/app/access/actions";
 import { grantPropertiesAction } from "@/app/calendar-actions/actions";
 import { staffProperties, listProperties } from "@/lib/calendar/service";
 import { listPendingInvitations, listUsers } from "@/lib/access/service";
@@ -82,6 +82,7 @@ async function Content() {
                   <p className="text-muted-foreground truncate text-sm">
                     {u.email} · {LABELS[u.role]}
                     {u.active ? "" : " · desativado"}
+                    {u.mustChangePassword ? " · troca de senha pedida" : ""}
                   </p>
                 </div>
               </div>
@@ -111,6 +112,14 @@ async function Content() {
                       <p className="text-muted-foreground text-sm">Para quem esqueceu a senha, sem depender de e-mail. O link vale por 1 hora.</p>
                     </Form>
                   </FormDrawer>
+                ) : null}
+                {u.id !== me.id && u.active ? (
+                  <form action={requirePasswordChangeAction.bind(null, u.id, !u.mustChangePassword)}>
+                    <Button type="submit" variant="outline" size="sm">
+                      <RotateCcwKey aria-hidden />
+                      {u.mustChangePassword ? "Cancelar pedido de troca" : "Pedir troca de senha"}
+                    </Button>
+                  </form>
                 ) : null}
                 {u.id !== me.id ? (
                   <form action={toggleActiveAction.bind(null, u.id, !u.active)}>
