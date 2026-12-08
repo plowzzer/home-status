@@ -19,6 +19,14 @@ describe("ID do anúncio", () => {
     expect(calendar.listingsByProperty(s.db, s.owner)[s.houseId]).toBeUndefined();
   });
 
+  it("grava já no cadastro e recusa canal desconhecido", () => {
+    const s = newScenario();
+    const data = { name: "Flat", checkinTime: "14:00", checkoutTime: "12:00", basePriceCents: 20000 };
+    const id = ok(calendar.createProperty(s.db, s.owner, { ...data, listings: [{ channelId: AIRBNB, listingId: "77" }] })).id;
+    expect(calendar.listingsByProperty(s.db, s.owner)[id]).toEqual({ [AIRBNB]: "77" });
+    expect(calendar.createProperty(s.db, s.owner, { ...data, listings: [{ channelId: 999, listingId: "1" }] })).toMatchObject({ ok: false, reason: "invalid" });
+  });
+
   it("a Equipe só enxerga os dos imóveis liberados, e remover o canal leva o ID junto", () => {
     const s = newScenario();
     const channelId = ok(createChannel(s.db, s.owner, "Vrbo", "globe")).id;

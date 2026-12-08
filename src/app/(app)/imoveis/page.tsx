@@ -65,7 +65,7 @@ function PropertyFields({ i, withPrice, channels, listings = {} }: { i?: Visible
           </label>
         ))}
       </fieldset>
-      {channels.filter((c) => hasListings(c.icon)).map((c) => (
+      {channels.filter((c) => hasListings(c.icon) || listings[c.id]).map((c) => (
         <div key={c.id} className="sm:col-span-2">
           <Field label={`ID do anúncio no ${c.name} (opcional)`} hint={c.icon === "airbnb" ? "O número depois de /rooms/. Pode colar o endereço inteiro." : undefined}>
             <TextInput name={`listing:${c.id}`} defaultValue={listings[c.id] ?? ""} autoComplete="off" />

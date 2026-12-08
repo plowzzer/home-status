@@ -7,6 +7,8 @@ describe("IDs dos canais", () => {
     expect(parseListingId("https://www.airbnb.com.br/rooms/12345678?source=x")).toBe("12345678");
     expect(parseListingId("airbnb.com/rooms/plus/99")).toBe("99");
     expect(parseListingId("https://www.airbnb.com.br/h/minha-casa")).toBeNull();
+    expect(parseListingId("https://www.airbnb.com.br/hosting/listings/editor/12345678/details")).toBe("12345678");
+    expect(parseListingId("airbnb.com.br")).toBeNull();
     expect(parseListingId("")).toBe("");
   });
 
