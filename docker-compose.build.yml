@@ -1,0 +1,6 @@
+# Compila a imagem a partir do código, em vez de baixar a publicada:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build: .
+    image: home-status:local

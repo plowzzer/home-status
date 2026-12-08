@@ -1,12 +1,10 @@
-# Exemplo de implantação: um serviço e um volume.
-# Copie .env.example para .env e ajuste antes de subir.
+# Um serviço e um volume. Copie .env.example para .env, ajuste e rode `docker compose up -d`.
 services:
   app:
-    build: .
-    image: gestao-imoveis:local
+    image: ghcr.io/plowzzer/home-status:${APP_VERSION:-latest}
     restart: unless-stopped
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
     environment:
       APP_URL: ${APP_URL:-http://localhost:3000}
       SESSION_SECRET: ${SESSION_SECRET:-}
