@@ -6,6 +6,8 @@ import { open, stat, type FileHandle } from "node:fs/promises";
 
 const BLOCK = 512;
 
+export class TooBig extends Error {}
+
 function header(name: string, size: number): Buffer {
   if (Buffer.byteLength(name) > 100) throw new Error(`Nome de arquivo longo demais para o backup: ${name}`);
   const h = Buffer.alloc(BLOCK);
@@ -56,7 +58,7 @@ export async function unpackTar(source: AsyncIterable<Buffer>, target: (name: st
   try {
     for await (const chunk of source) {
       total += chunk.length;
-      if (total > maxBytes) throw new Error("O backup é grande demais.");
+      if (total > maxBytes) throw new TooBig("O backup é grande demais.");
       if (finished) continue;
       pending = Buffer.concat([pending, chunk]);
       for (;;) {

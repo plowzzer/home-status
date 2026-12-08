@@ -89,6 +89,27 @@ describe("backup", () => {
     expect(dump(target.db, "user")).toEqual(before);
   });
 
+  it("um backup recusado na hora de gravar deixa as fotos como estavam", async () => {
+    const source = installation("origem");
+    addPhoto(source.db, source.photos, source.houseId, "nova.jpg", "nova");
+    source.db.$client.pragma("foreign_keys = OFF");
+    source.db.$client.exec("update property_photo set property_id = 999");
+    const target = installation("destino");
+    addPhoto(target.db, target.photos, target.houseId, "atual.jpg", "atual");
+
+    const r = await restoreBackup(target.db, await exportTo(source.db, source.photos), target.photos);
+    expect(r.ok ? "" : r.message).toMatch(/não existem/);
+    expect(readdirSync(target.photos)).toEqual(["atual.jpg"]);
+  });
+
+  it("uma falha ao preparar a pasta não trava as importações seguintes", async () => {
+    const target = installation("destino");
+    const path = await exportTo(target.db, target.photos);
+    writeFileSync(join(root, "arquivo"), "");
+    await expect(restoreBackup(target.db, path, join(root, "arquivo", "photos"))).rejects.toThrow();
+    expect(await restoreBackup(target.db, path, target.photos)).toEqual({ ok: true });
+  });
+
   it("recusa um backup cortado pela metade", async () => {
     const source = installation("origem");
     const whole = readFileSync(await exportTo(source.db, source.photos));

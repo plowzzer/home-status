@@ -8,7 +8,7 @@ import Database from "better-sqlite3";
 import { createDb, type Db } from "@/db/client";
 import { applyMigrations } from "@/db/migrate";
 import { photosDir } from "@/lib/photos/storage";
-import { packTar, unpackTar } from "./tar";
+import { packTar, TooBig, unpackTar } from "./tar";
 
 // Backup: um .tar.gz com `app.db` (todas as informações) e `photos/` (ADR 0005), a mesma forma da pasta /data.
 
@@ -16,7 +16,8 @@ import { packTar, unpackTar } from "./tar";
 const LOCAL_TABLES = ["session", "access_token", "login_attempt"];
 const LOCAL_SETTINGS = "('session_secret', 'starts')";
 
-export const MAX_BACKUP_BYTES = 4 * 1024 * 1024 * 1024;
+/** Teto do que se aceita importar. A exportação não tem teto, então ele fica bem acima de uma instalação real. */
+export const MAX_BACKUP_BYTES = 32 * 1024 * 1024 * 1024;
 /** Cópia dos dados de antes da última importação, para desfazer um engano. Fica ao lado do banco. */
 export const SAFETY_COPY = "antes-de-importar.tar.gz";
 
@@ -132,11 +133,12 @@ let restoring = false;
 export async function restoreBackup(db: Db, archive: string, dir = photosDir()): Promise<RestoreResult> {
   if (restoring) return { ok: false, message: "Já há uma importação em andamento." };
   restoring = true;
-  const dataDir = dirname(dir);
-  mkdirSync(dataDir, { recursive: true });
-  // Ao lado das fotos atuais: no mesmo disco, trocar a pasta é só renomear.
-  const work = mkdtempSync(join(dataDir, "importando-"));
+  let work = "";
   try {
+    const dataDir = dirname(dir);
+    mkdirSync(dataDir, { recursive: true });
+    // Ao lado das fotos atuais: no mesmo disco, trocar a pasta é só renomear.
+    work = mkdtempSync(join(dataDir, "importando-"));
     const photos = join(work, "photos");
     mkdirSync(photos);
     const path = join(work, "app.db");
@@ -147,7 +149,8 @@ export async function restoreBackup(db: Db, archive: string, dir = photosDir()):
     };
     try {
       await pipeline(createReadStream(archive), createGunzip(), (source) => unpackTar(source, target, MAX_BACKUP_BYTES));
-    } catch {
+    } catch (error) {
+      if (error instanceof TooBig) return { ok: false, message: error.message };
       return { ok: false, message: "Não foi possível ler o arquivo. Envie o .tar.gz baixado em Exportar backup, sem alterações." };
     }
     prepare(db, path);
@@ -156,16 +159,24 @@ export async function restoreBackup(db: Db, archive: string, dir = photosDir()):
     await pipeline(createBackup(db, dir), createWriteStream(safety));
     renameSync(safety, join(dataDir, SAFETY_COPY));
 
-    replaceData(db.$client, path);
-
-    if (existsSync(dir)) renameSync(dir, join(work, "photos-anteriores"));
-    renameSync(photos, dir);
+    // As fotos trocam antes do banco: se qualquer um dos dois falhar, as anteriores voltam.
+    const previous = join(work, "photos-anteriores");
+    const hadPhotos = existsSync(dir);
+    if (hadPhotos) renameSync(dir, previous);
+    try {
+      renameSync(photos, dir);
+      replaceData(db.$client, path);
+    } catch (error) {
+      rmSync(dir, { recursive: true, force: true });
+      if (hadPhotos) renameSync(previous, dir);
+      throw error;
+    }
     return { ok: true };
   } catch (error) {
     if (error instanceof Refused) return { ok: false, message: error.message };
     throw error;
   } finally {
-    rmSync(work, { recursive: true, force: true });
     restoring = false;
+    if (work) rmSync(work, { recursive: true, force: true });
   }
 }
