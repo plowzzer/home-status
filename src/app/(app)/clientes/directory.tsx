@@ -82,7 +82,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(16rem,22rem)_1fr]">
-        <section className={`${card} overflow-hidden`} aria-label="Lista de clientes">
+        <section className={`${card} overflow-hidden ${selectedId !== undefined ? "max-lg:hidden" : ""}`} aria-label="Lista de clientes">
           <form role="search" className="flex gap-2 p-3">
             <label className="relative flex-1">
               <span className="sr-only">Buscar por cliente ou acompanhante</span>
@@ -130,7 +130,7 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
         </section>
 
         {detail ? (
-          <section className={`${card} flex flex-col gap-5 p-6`} aria-labelledby="cliente">
+          <section className={`${card} flex flex-col gap-5 p-4 md:p-6 ${selectedId === undefined ? "max-lg:hidden" : ""}`} aria-labelledby="cliente">
             <div className="flex flex-wrap items-start gap-3">
               <h2 id="cliente" className="min-w-0 flex-1 text-2xl font-extrabold tracking-tight">
                 {detail.customer.name}
