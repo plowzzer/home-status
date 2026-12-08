@@ -47,6 +47,7 @@ describe("whatsappLink", () => {
     expect(whatsappLink("(11) 99999-0000")).toBe("https://wa.me/5511999990000");
     expect(whatsappLink("+1 415 555 0000")).toBe("https://wa.me/14155550000");
     expect(whatsappLink("55 11 99999-0000")).toBe("https://wa.me/5511999990000");
+    expect(whatsappLink("016 99999-0000")).toBe("https://wa.me/5516999990000");
     expect(whatsappLink("9999-0000")).toBeNull();
   });
 });

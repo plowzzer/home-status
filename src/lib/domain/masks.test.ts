@@ -29,6 +29,10 @@ describe("maskPhone", () => {
     expect(maskPhone("(16) ")).toBe("16");
   });
 
+  it("descarta o zero antes do DDD", () => {
+    expect(maskPhone("016999990000")).toBe("(16) 99999-0000");
+  });
+
   it("não mexe em número de fora nem em texto misturado", () => {
     expect(maskPhone("+1 415 555 0000")).toBe("+1 415 555 0000");
     expect(maskPhone("11 99999-0000 / ana@x.com")).toBe("11 99999-0000 / ana@x.com");

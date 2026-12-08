@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import * as calendar from "@/lib/calendar/service";
+import { addCompanion } from "@/lib/guests/service";
 import * as messages from "@/lib/messages/service";
 import { baseReservation, newScenario, ok, type Scenario } from "@/lib/testing/helpers";
 import { createSuggestedStages, getBoard, moveCard, moveStage, removeStage, saveStage, setCardClosed, setTaskDone } from "./service";
@@ -52,6 +53,16 @@ describe("esteira", () => {
     const other = ok(getBoard(s.db, s.owner, s.apartmentId, TODAY)).stages[0];
     expect(moveCard(s.db, s.owner, reservationId, other.id)).toMatchObject({ reason: "not_found" });
     expect(setTaskDone(s.db, s.owner, reservationId, other.tasks[0].id, true)).toMatchObject({ reason: "not_found" });
+  });
+});
+
+describe("mensagem da etapa", () => {
+  it("preenche os acompanhantes e a lista de hóspedes", () => {
+    ok(addCompanion(s.db, s.owner, reservationId, { name: "João Pereira", document: "", birthDate: "" }));
+    const templateId = ok(messages.createTemplate(s.db, s.owner, { propertyId: s.houseId, title: "Portaria", text: "{acompanhantes}\n{lista_de_hospedes}" })).id;
+    const stage = board().stages[0];
+    ok(saveStage(s.db, s.owner, s.houseId, { name: stage.name, tasks: "", templateId }, stage.id));
+    expect(card()?.message?.text).toBe("1. João Pereira\n1. João Pereira");
   });
 });
 

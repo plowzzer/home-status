@@ -85,6 +85,21 @@ describe("acompanhantes", () => {
     expect(s.companionsOf(c.db, id)[0].document).toBe("123.456.789-09");
   });
 
+  it("ligar um Cliente a uma reserva com acompanhantes conta o titular", () => {
+    const alone = ok(calendar.createReservation(c.db, c.owner, baseReservation(c.houseId, "2027-02-10", "2027-02-12", { guests: 1 }))).id;
+    ok(s.addCompanion(c.db, c.owner, alone, person("João")));
+    expect(guests(alone)).toBe(1);
+    ok(customers.linkCustomer(c.db, c.owner, alone, customerId));
+    expect(guests(alone)).toBe(2);
+  });
+
+  it("recusa Cliente com nascimento inválido ou no futuro", () => {
+    for (const birthDate of ["1990-02-31", "2999-01-01"]) {
+      expect(customers.createCustomer(c.db, c.owner, dataCustomer("X", { birthDate }))).toMatchObject({ ok: false, reason: "invalid" });
+      expect(customers.updateCustomer(c.db, c.owner, customerId, dataCustomer("X", { birthDate }))).toMatchObject({ ok: false, reason: "invalid" });
+    }
+  });
+
   it("trocar o Cliente zera a marca de 'não vai se hospedar'", () => {
     ok(s.saveStayDetails(c.db, c.owner, id, { carPlate: "", carModel: "", customerNotStaying: true }));
     const other = ok(customers.createCustomer(c.db, c.owner, dataCustomer("Outro"))).id;

@@ -2,7 +2,7 @@ import { asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { channel, companion, customer, property, reservation } from "@/db/schema";
 import { can } from "@/lib/access/policies";
-import { visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
+import { todayOf, visibleProperty, invalid, notFound, noPermission, type Failure, type Actor } from "@/lib/calendar/service";
 import { mostUsedChannel } from "@/lib/domain/customer-stats";
 import { maskDocument, maskPhone } from "@/lib/domain/masks";
 import { matchesName } from "@/lib/domain/search";
@@ -39,14 +39,14 @@ export type Customer = CustomerData & { id: number };
 
 const MAX_NAME_LENGTH = 120;
 
-function validateCustomer(d: CustomerData): string | null {
+function validateCustomer(d: CustomerData, today: DateString): string | null {
   if (!d.name) return "Informe o nome do cliente.";
   if (d.name.length > MAX_NAME_LENGTH) return `O nome pode ter no máximo ${MAX_NAME_LENGTH} caracteres.`;
   for (const field of CUSTOMER_TEXT_FIELDS) {
     const [max, label] = TEXT_FIELDS[field];
     if (d[field].length > max) return `${label} pode ter no máximo ${max} caracteres.`;
   }
-  if (d.birthDate && !isDate(d.birthDate)) return "Informe uma data de nascimento válida.";
+  if (d.birthDate && (!isDate(d.birthDate) || d.birthDate > today)) return "Informe uma data de nascimento válida.";
   return null;
 }
 
@@ -63,17 +63,17 @@ function toCustomer(row: typeof customer.$inferSelect): Customer {
 export function createCustomer(db: Db, actor: Actor, d: CustomerData, now = new Date()): { ok: true; id: number } | Failure {
   if (!can(actor.role, "customer", "write")) return noPermission;
   const data = clean(d);
-  const error = validateCustomer(data);
+  const error = validateCustomer(data, todayOf(now));
   if (error) return invalid(error);
   const c = db.insert(customer).values({ ...data, createdAt: now }).returning().get();
   return { ok: true, id: c.id };
 }
 
-export function updateCustomer(db: Db, actor: Actor, id: number, d: CustomerData): { ok: true } | Failure {
+export function updateCustomer(db: Db, actor: Actor, id: number, d: CustomerData, now = new Date()): { ok: true } | Failure {
   if (!can(actor.role, "customer", "write")) return noPermission;
   if (!db.select({ id: customer.id }).from(customer).where(eq(customer.id, id)).get()) return notFound("Cliente");
   const data = clean(d);
-  const error = validateCustomer(data);
+  const error = validateCustomer(data, todayOf(now));
   if (error) return invalid(error);
   db.update(customer).set(data).where(eq(customer.id, id)).run();
   return { ok: true };

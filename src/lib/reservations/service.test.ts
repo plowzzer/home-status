@@ -126,7 +126,7 @@ describe("detalhe da reserva e visibilidade", () => {
     expect(d.customerDetails).toMatchObject({ phone: "(11) 99999-0000", document: "123.456.789-09" });
   });
 
-  it("Equipe do imóvel vê datas, canal e nome, e nada de valor, contato ou documento", () => {
+  it("Equipe do imóvel vê datas, canal e nome, e nada de valor, contato ou dados do cliente fora da Lista de hóspedes", () => {
     ok(cal.setStaffProperties(c.db, c.owner, c.staff.id, [c.houseId]));
     const d = ok(s.getReservationDetail(c.db, c.staff, reservationId)).reservation;
     expect(d).toMatchObject({ checkIn: "2026-12-20", checkOut: "2026-12-27", guests: 4, customer: { name: "Maria Souza" } });

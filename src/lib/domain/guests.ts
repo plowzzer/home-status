@@ -61,8 +61,8 @@ export function guestListText(d: {
 
 /** Link do WhatsApp a partir do telefone digitado. Sem DDI, assume Brasil. null se não parecer um telefone. */
 export function whatsappLink(phone: string): string | null {
-  const digits = phone.replace(/\D/g, "");
   const international = phone.trim().startsWith("+");
+  const digits = international ? phone.replace(/\D/g, "") : phone.replace(/\D/g, "").replace(/^0/, "");
   if (digits.length < 10 || digits.length > 15) return null;
   return `https://wa.me/${international || digits.length > 11 ? digits : `55${digits}`}`;
 }

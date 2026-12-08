@@ -12,7 +12,8 @@ export function maskDocument(value: string): string {
 /** Telefone brasileiro: (16) 9999-0000 ou (16) 99999-0000. Número com "+" (de fora) não é tocado. */
 export function maskPhone(value: string): string {
   if (!/^[\d()\-\s]*$/.test(value)) return value;
-  const d = value.replace(/\D/g, "");
+  // "016 99999-0000": o zero antes do DDD não faz parte do número.
+  const d = value.replace(/\D/g, "").replace(/^0(?=\d{10,11}$)/, "");
   if (d.length > 11) return value;
   if (d.length <= 2) return d;
   const area = `(${d.slice(0, 2)}) `;
