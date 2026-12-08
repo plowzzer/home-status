@@ -1,17 +1,19 @@
 import { Suspense } from "react";
-import { Braces, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Braces, Plus } from "lucide-react";
 import { getDb } from "@/db/client";
-import { Form } from "@/app/access/form";
-import { createTemplateAction, removeTemplateAction, updateTemplateAction } from "@/app/reservation-actions/actions";
-import { Button } from "@/components/ui/button";
+import { removeTemplateAction } from "@/app/reservation-actions/actions";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FormDrawer } from "@/components/form-drawer";
-import { Field, TextInput } from "@/components/ui/field";
+import { buttonVariants } from "@/components/ui/button";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
 import { listProperties } from "@/lib/calendar/service";
 import { TEMPLATE_FIELDS } from "@/lib/domain/messages";
-import { listTemplates, type MessageTemplate } from "@/lib/messages/service";
+import { listTemplates } from "@/lib/messages/service";
 import { PageHeader } from "@/components/page-header";
+import { MessageText } from "./message-text";
+import { TemplateMenu } from "./template-menu";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -21,21 +23,6 @@ export default function Templates() {
     <Suspense>
       <Content />
     </Suspense>
-  );
-}
-
-const textareaClass = "border-input bg-card focus-visible:ring-ring/40 w-full rounded-md border px-3.5 py-2.5 text-sm font-normal outline-none focus-visible:ring-4";
-
-function TemplateFields({ template }: { template?: MessageTemplate }) {
-  return (
-    <>
-      <Field label="Título">
-        <TextInput name="title" defaultValue={template?.title} required maxLength={80} placeholder="Boas-vindas" />
-      </Field>
-      <Field label="Texto">
-        <textarea name="text" defaultValue={template?.text} required maxLength={4000} rows={6} className={textareaClass} />
-      </Field>
-    </>
   );
 }
 
@@ -80,6 +67,16 @@ async function Content() {
               </FormDrawer>
             ),
           },
+          canEdit && properties.length > 0 && {
+            label: "Novo modelo",
+            icon: <Plus aria-hidden />,
+            href: "/modelos/novo",
+            element: (
+              <Link href="/modelos/novo" className={buttonVariants({ size: "pill" })}>
+                <Plus aria-hidden /> Novo modelo
+              </Link>
+            ),
+          },
         ]}
       />
 
@@ -93,37 +90,28 @@ async function Content() {
               {p.name}
             </h2>
             {own.length === 0 ? <p className="text-muted-foreground text-sm">Nenhum modelo para este imóvel.</p> : null}
-            {own.map((m) => (
-              <div key={m.id} className="bg-card flex flex-col gap-2 rounded-lg border p-4 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="min-w-0 flex-1 font-semibold">{m.title}</p>
-                  {canEdit ? (
-                    <>
-                      <FormDrawer trigger={<><Pencil aria-hidden /> Editar</>} title={`Editar modelo: ${m.title}`} variant="outline" size="sm">
-                        <Form action={updateTemplateAction.bind(null, m.id)} buttonLabel="Salvar modelo">
-                          <TemplateFields template={m} />
-                        </Form>
-                      </FormDrawer>
-                      <form action={removeTemplateAction.bind(null, m.id)}>
-                        <Button type="submit" variant="outline" size="sm">
-                          <Trash2 aria-hidden /> Remover
-                        </Button>
-                      </form>
-                    </>
-                  ) : null}
-                </div>
-                <p className="text-muted-foreground whitespace-pre-wrap">{m.text}</p>
-              </div>
-            ))}
-            {canEdit ? (
-              <div>
-                <FormDrawer trigger={<><Plus aria-hidden /> Novo modelo para {p.name}</>} title={`Novo modelo: ${p.name}`} description="Use os campos entre chaves para preencher com os dados da reserva." variant="outline" size="sm">
-                  <Form action={createTemplateAction} buttonLabel="Criar modelo">
-                    <input type="hidden" name="property" value={p.id} />
-                    <TemplateFields />
-                  </Form>
-                </FormDrawer>
-              </div>
+            {own.length > 0 ? (
+              <ul className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {own.map((m) => (
+                  <li key={m.id}>
+                    <Card>
+                      <CardHeader className="items-center">
+                        <CardTitle className="font-semibold wrap-break-word">
+                          <h3>{m.title}</h3>
+                        </CardTitle>
+                        {canEdit ? (
+                          <CardAction>
+                            <TemplateMenu id={m.id} title={m.title} remove={removeTemplateAction.bind(null, m.id)} />
+                          </CardAction>
+                        ) : null}
+                      </CardHeader>
+                      <CardContent>
+                        <MessageText text={m.text} />
+                      </CardContent>
+                    </Card>
+                  </li>
+                ))}
+              </ul>
             ) : null}
           </section>
         );
