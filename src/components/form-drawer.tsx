@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer";
 import { X } from "lucide-react";
 import { HeaderMenuContext, useHeaderMenuItem } from "@/components/header-actions";
@@ -42,6 +42,12 @@ export function FormDrawer({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- o endereço só existe no navegador
     if (openParam && new URLSearchParams(window.location.search).has(openParam)) setOpen(true);
+  }, [openParam]);
+  // Com Cache Components a página só é escondida ao navegar, com o estado guardado: o painel aberto pelo atalho
+  // fecha aqui, para o Voltar não deixar um painel modal escondido e ainda aberto.
+  useLayoutEffect(() => {
+    if (!openParam) return;
+    return () => setOpen(false);
   }, [openParam]);
   const changeOpen = (next: boolean) => {
     setOpen(next);
