@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer";
 import { X } from "lucide-react";
 import { HeaderMenuContext, useHeaderMenuItem } from "@/components/header-actions";
@@ -24,21 +24,42 @@ export function FormDrawer({
   variant = "default",
   size = "pill",
   triggerClassName,
+  openParam,
   children,
 }: {
   trigger: ReactNode;
   title: string;
   description?: string;
-  variant?: "default" | "outline" | "ghost" | "secondary";
+  variant?: "default" | "outline" | "ghost" | "secondary" | "destructive";
   size?: "pill" | "sm";
   /** Para um gatilho que não é um botão comum (um cartão, um ícone): troca o estilo inteiro. */
   triggerClassName?: string;
+  /** Parâmetro do endereço que abre o painel já na chegada (atalho vindo de outra tela). Sai do endereço ao fechar. */
+  openParam?: string;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- o endereço só existe no navegador
+    if (openParam && new URLSearchParams(window.location.search).has(openParam)) setOpen(true);
+  }, [openParam]);
+  // Com Cache Components a página só é escondida ao navegar, com o estado guardado: o painel aberto pelo atalho
+  // fecha aqui, para o Voltar não deixar um painel modal escondido e ainda aberto.
+  useLayoutEffect(() => {
+    if (!openParam) return;
+    return () => setOpen(false);
+  }, [openParam]);
+  const changeOpen = (next: boolean) => {
+    setOpen(next);
+    if (next || !openParam) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has(openParam)) return;
+    url.searchParams.delete(openParam);
+    window.history.replaceState(null, "", url);
+  };
   const inHeaderMenu = useHeaderMenuItem(useCallback(() => setOpen(true), []));
   return (
-    <Drawer side="right" open={open} onOpenChange={setOpen} preventEdgeSwipe>
+    <Drawer side="right" open={open} onOpenChange={changeOpen} preventEdgeSwipe>
       <DrawerTrigger className={triggerClassName ?? buttonVariants({ variant, size, className: inHeaderMenu ? "max-sm:hidden" : undefined })}>{trigger}</DrawerTrigger>
       <DrawerBackdrop className="bg-black/30" />
       <DrawerContent className="bg-card flex h-dvh w-[min(30rem,100vw)] flex-col border-l shadow-xl outline-none">
@@ -54,7 +75,7 @@ export function FormDrawer({
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {/* Painéis abertos daqui de dentro não são botões do cabeçalho. */}
           <HeaderMenuContext.Provider value={null}>
-            <CloseDrawerContext.Provider value={() => setOpen(false)}>{children}</CloseDrawerContext.Provider>
+            <CloseDrawerContext.Provider value={() => changeOpen(false)}>{children}</CloseDrawerContext.Provider>
           </HeaderMenuContext.Provider>
         </div>
       </DrawerContent>

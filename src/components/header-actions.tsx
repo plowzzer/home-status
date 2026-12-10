@@ -13,6 +13,8 @@ export type HeaderAction = {
   /** O botão mostrado em telas largas. Sem `href`, precisa ser um FormDrawer (é ele que o menu abre). */
   element: ReactNode;
   href?: string;
+  /** Ação que desfaz algo: o item do menu do celular fica em vermelho. */
+  destructive?: boolean;
 };
 
 /** Presente quando o botão deve sumir no celular e ser aberto pelo menu "Ações". */
@@ -61,6 +63,7 @@ export function HeaderActions({ actions }: { actions: HeaderAction[] }) {
             {actions.map((a, index) => (
               <DropdownMenuItem
                 key={a.label}
+                variant={a.destructive ? "destructive" : "default"}
                 className="min-h-11 gap-2 px-3 font-semibold"
                 onSelect={() => (a.href ? router.push(a.href) : openers.current.get(index)?.())}
               >

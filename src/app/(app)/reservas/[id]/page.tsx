@@ -2,7 +2,7 @@ import { ChannelIcon } from "@/components/channel-icon";
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Ban, CalendarCog, Hash, MessageSquarePlus, Trash2, UserPen } from "lucide-react";
+import { Ban, CalendarCog, Hash, MessageSquarePlus, Pencil, Trash2, UserPen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { channelIconsByName, todayOf } from "@/lib/calendar/service";
 import { Form } from "@/app/access/form";
@@ -10,7 +10,7 @@ import { FormDrawer } from "@/components/form-drawer";
 import { CopyButton } from "@/app/access/copy-button";
 import { addNoteAction, linkCustomerAction, registerCancellationAction, removeNoteAction, setReservationCodeAction, updateStayAction } from "@/app/reservation-actions/actions";
 import { CustomerPicker } from "@/components/customer-picker";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import { can, type Role } from "@/lib/access/policies";
 import { requireAccess } from "@/lib/access/session";
@@ -51,6 +51,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
   const r = result.reservation;
   const today = todayOf(new Date());
   const canLink = can(role, "reservation", "write") && can(role, "customer", "read");
+  const canEditCustomer = Boolean(r.customer) && can(role, "customer", "read") && can(role, "customer", "write");
   const options = canLink ? customerOptions(db, u) : [];
   const nights = nightsBetween(r.checkIn, r.checkOut);
 
@@ -59,6 +60,53 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
       <PageHeader
         title={`${r.property.name}: ${formatDateBr(r.checkIn)} → ${formatDateBr(r.checkOut)}`}
         trail={[{ label: "Reservas", href: "/reservas" }, { label: "Reserva" }]}
+        actions={[
+          !r.cancelled && can(role, "reservation", "write") && r.grossAmountCents !== undefined && r.installments && {
+            label: "Mudar saída ou valor",
+            icon: <CalendarCog aria-hidden />,
+            element: (
+              <FormDrawer trigger={<><CalendarCog aria-hidden /> Mudar saída ou valor</>} title="Mudar saída ou valor" description="Para quando a pessoa sai antes, fica mais ou muda o combinado." variant="outline">
+                <Form action={updateStayAction.bind(null, r.id)} buttonLabel="Salvar mudança">
+                  <StayFields
+                    checkIn={r.checkIn}
+                    checkOut={r.checkOut}
+                    grossAmountCents={r.grossAmountCents}
+                    monthlyAmountCents={r.monthlyAmountCents ?? 0}
+                    installments={r.installments.map(({ dueDate, amountCents }) => ({ dueDate, amountCents }))}
+                  />
+                </Form>
+              </FormDrawer>
+            ),
+          },
+          !r.cancelled && can(role, "cancellation", "write") && {
+            label: "Registrar desistência",
+            icon: <Ban aria-hidden />,
+            destructive: true,
+            element: (
+              <FormDrawer trigger={<><Ban aria-hidden /> Registrar desistência</>} title="Registrar desistência" description="A reserva fica marcada como cancelada e as datas voltam a ficar livres." variant="destructive">
+                <Form action={registerCancellationAction.bind(null, r.id)} buttonLabel="Registrar desistência" variant="destructive">
+                  <Field label="Quem desistiu">
+                    <SelectInput name="cancelledBy" defaultValue="guest">
+                      {CANCELLERS.map((c) => (
+                        <option key={c} value={c}>
+                          {CANCELLER_LABEL[c]}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </Field>
+                  <Field label="Data da desistência">
+                    <TextInput name="date" type="date" defaultValue={today} required />
+                  </Field>
+                  {r.grossAmountCents !== undefined ? (
+                    <Field label="Valor retido (R$)" hint="0,00: nada retido.">
+                      <MoneyInput name="retained" />
+                    </Field>
+                  ) : null}
+                </Form>
+              </FormDrawer>
+            ),
+          },
+        ]}
         description={
           <div className="flex flex-col gap-1 text-sm">
             <p>
@@ -138,13 +186,20 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
             ) : null}
           </dl>
         ) : null}
-        {canLink ? (
-          <div>
-            <FormDrawer trigger={<><UserPen aria-hidden /> {r.customer ? "Trocar cliente" : "Escolher cliente"}</>} title="Cliente da reserva" description="Busque entre os clientes cadastrados." variant="outline" size="sm">
-              <Form action={linkCustomerAction.bind(null, r.id)} buttonLabel="Salvar cliente da reserva">
-                <CustomerPicker options={options} initial={r.customer?.id ?? null} allowNew={false} />
-              </Form>
-            </FormDrawer>
+        {canLink || canEditCustomer ? (
+          <div className="flex flex-wrap gap-2">
+            {canEditCustomer && r.customer ? (
+              <Link href={`/clientes/${r.customer.id}?editar=1`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <Pencil aria-hidden /> Editar cliente
+              </Link>
+            ) : null}
+            {canLink ? (
+              <FormDrawer trigger={<><UserPen aria-hidden /> {r.customer ? "Trocar cliente" : "Escolher cliente"}</>} title="Cliente da reserva" description="Busque entre os clientes cadastrados." variant="outline" size="sm">
+                <Form action={linkCustomerAction.bind(null, r.id)} buttonLabel="Salvar cliente da reserva">
+                  <CustomerPicker options={options} initial={r.customer?.id ?? null} allowNew={false} />
+                </Form>
+              </FormDrawer>
+            ) : null}
           </div>
         ) : null}
       </section>
@@ -164,48 +219,6 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
           </p>
           {r.cancellation.retainedAmountCents !== undefined ? <p className="text-muted-foreground">Valor retido: {formatCurrency(r.cancellation.retainedAmountCents)}</p> : null}
         </section>
-      ) : null}
-
-      {!r.cancelled && can(role, "reservation", "write") && r.grossAmountCents !== undefined && r.installments ? (
-        <div>
-          <FormDrawer trigger={<><CalendarCog aria-hidden /> Mudar saída ou valor</>} title="Mudar saída ou valor" description="Para quando a pessoa sai antes, fica mais ou muda o combinado." variant="outline">
-            <Form action={updateStayAction.bind(null, r.id)} buttonLabel="Salvar mudança">
-              <StayFields
-                checkIn={r.checkIn}
-                checkOut={r.checkOut}
-                grossAmountCents={r.grossAmountCents}
-                monthlyAmountCents={r.monthlyAmountCents ?? 0}
-                installments={r.installments.map(({ dueDate, amountCents }) => ({ dueDate, amountCents }))}
-              />
-            </Form>
-          </FormDrawer>
-        </div>
-      ) : null}
-
-      {!r.cancelled && can(role, "cancellation", "write") ? (
-        <div>
-          <FormDrawer trigger={<><Ban aria-hidden /> Registrar desistência</>} title="Registrar desistência" description="A reserva fica marcada como cancelada e as datas voltam a ficar livres." variant="outline">
-            <Form action={registerCancellationAction.bind(null, r.id)} buttonLabel="Registrar desistência">
-              <Field label="Quem desistiu">
-                <SelectInput name="cancelledBy" defaultValue="guest">
-                  {CANCELLERS.map((c) => (
-                    <option key={c} value={c}>
-                      {CANCELLER_LABEL[c]}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-              <Field label="Data da desistência">
-                <TextInput name="date" type="date" defaultValue={today} required />
-              </Field>
-              {r.grossAmountCents !== undefined ? (
-                <Field label="Valor retido (R$)" hint="0,00: nada retido.">
-                  <MoneyInput name="retained" />
-                </Field>
-              ) : null}
-            </Form>
-          </FormDrawer>
-        </div>
       ) : null}
 
       {r.balanceCents !== undefined ? <Payment db={db} actor={u} reservationId={r.id} balanceCents={r.balanceCents} cancelled={r.cancelled} today={today} installments={r.installments ?? []} /> : null}

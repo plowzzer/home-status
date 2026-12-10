@@ -132,9 +132,31 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
         {detail ? (
           <section className={`${card} flex flex-col gap-5 p-4 md:p-6 ${selectedId === undefined ? "max-lg:hidden" : ""}`} aria-labelledby="cliente">
             <div className="flex flex-wrap items-start gap-3">
-              <h2 id="cliente" className="min-w-0 flex-1 text-2xl font-extrabold tracking-tight">
+              <h2 id="cliente" className="min-w-0 flex-1 basis-40 text-2xl font-extrabold tracking-tight">
                 {detail.customer.name}
               </h2>
+              <div className="ml-auto flex flex-wrap justify-end gap-2">
+                {can(role, "customer", "write") ? (
+                  <FormDrawer trigger={<><Pencil aria-hidden /> Editar cliente</>} title="Editar cliente" variant="outline" openParam="editar">
+                    <Form action={updateCustomerAction.bind(null, detail.customer.id)} buttonLabel="Salvar">
+                      <CustomerFields customer={detail.customer} />
+                    </Form>
+                  </FormDrawer>
+                ) : null}
+                {can(role, "reservation", "write") ? (
+                  <NewReservation
+                    properties={listProperties(db, u)}
+                    channels={reservationChannels(db)}
+                    customers={customerOptions(db, u)}
+                    initialCustomer={detail.customer.id}
+                    variant="outline"
+                    canSeeAmounts={can(role, "reservation_amounts", "read")}
+                    canPickCustomer
+                    canCreateCustomer={can(role, "customer", "write")}
+                    canAddNote={can(role, "note", "write")}
+                  />
+                ) : null}
+              </div>
             </div>
             {detail.customer.doNotAcceptAgain ? (
               <p role="note" className="text-destructive flex items-start gap-2 rounded-xl border border-[#f0b9a8] bg-[#fff0e8] p-3 text-sm font-semibold">
@@ -198,29 +220,6 @@ export async function CustomerDirectory({ selectedId, search }: { selectedId?: n
                   ))}
                 </ul>
               )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {can(role, "customer", "write") ? (
-                <FormDrawer trigger={<><Pencil aria-hidden /> Editar cliente</>} title="Editar cliente" variant="outline">
-                  <Form action={updateCustomerAction.bind(null, detail.customer.id)} buttonLabel="Salvar">
-                    <CustomerFields customer={detail.customer} />
-                  </Form>
-                </FormDrawer>
-              ) : null}
-              {can(role, "reservation", "write") ? (
-                <NewReservation
-                  properties={listProperties(db, u)}
-                  channels={reservationChannels(db)}
-                  customers={customerOptions(db, u)}
-                  initialCustomer={detail.customer.id}
-                  variant="outline"
-                  canSeeAmounts={can(role, "reservation_amounts", "read")}
-                  canPickCustomer
-                  canCreateCustomer={can(role, "customer", "write")}
-                  canAddNote={can(role, "note", "write")}
-                />
-              ) : null}
             </div>
           </section>
         ) : (

@@ -16,7 +16,7 @@ export function Form({
   action: (previous: FormState, data: FormData) => Promise<FormState>;
   buttonLabel: string;
   children: ReactNode;
-  variant?: "default" | "outline";
+  variant?: "default" | "outline" | "destructive";
 }) {
   const [state, send, pendingAction] = useActionState(action, undefined);
   const [submitting, startTransition] = useTransition();
