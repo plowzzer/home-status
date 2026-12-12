@@ -5,6 +5,7 @@ import { Field, TextInput } from "@/components/ui/field";
 import { describeBalance } from "@/lib/domain/finance";
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 /** Campos do "recebi o repasse", com o saldo que sobra enquanto se digita. */
 export function PayoutFields({ today, balanceCents, cancelled }: { today: string; balanceCents: number; cancelled: boolean }) {
@@ -20,7 +21,7 @@ export function PayoutFields({ today, balanceCents, cancelled }: { today: string
         <MoneyInput name="fee" value={fee} onChange={(e) => setFee(e.target.value)} />
       </Field>
       <Field label="Data em que entrou">
-        <TextInput name="date" type="date" defaultValue={today} required />
+        <DateInput name="date" defaultValue={today} required />
       </Field>
       <Field label="Observação (opcional)">
         <TextInput name="note" maxLength={500} />

@@ -1,6 +1,7 @@
 import { addDays, listNights, nightsBetween, weekday, WEEKDAY_NAMES, type DateString } from "./dates";
 
-// A semana da tela "Esta semana": agenda de chegadas, saídas e bloqueios, contadores e uma linha por imóvel.
+// O período da tela "Esta semana" (ontem, hoje e os três dias seguintes): agenda de chegadas, saídas e bloqueios,
+// contadores e uma linha por imóvel.
 // Módulo puro: recebe o que já foi lido (e já filtrado pelo que o usuário pode ver) e só monta a tela.
 
 export type WeekProperty = { id: number; name: string; checkInTime: string; checkOutTime: string };
@@ -45,9 +46,9 @@ export type GridCell =
 
 export type Week = {
   start: DateString;
-  /** Exclusive: o dia seguinte ao último da semana. */
+  /** Exclusive: o dia seguinte ao último do período. */
   end: DateString;
-  /** A semana, do primeiro ao último dia; vem antes o dia de hoje quando ele cai fora dela. */
+  /** Do primeiro ao último dia do período. */
   days: AgendaDay[];
   counters: {
     arrivals: number;
@@ -57,18 +58,16 @@ export type Week = {
     availableNights: number;
     turnovers: { date: DateString; propertyName: string }[];
   };
-  /** Chegadas da semana de reservas incompletas, da mais próxima para a mais distante. */
+  /** Chegadas do período de reservas incompletas, da mais próxima para a mais distante. */
   incompleteArrivals: { date: DateString; reservationId: number; propertyName: string; missing: { customer: boolean; amount: boolean } }[];
   rows: { property: WeekProperty; cells: { date: DateString; cell: GridCell }[] }[];
 };
 
-/**
- * A semana vai de segunda a domingo. No domingo já se olha para a semana que começa amanhã:
- * o que sobra do dia aparece à parte, como "Hoje".
- */
-export function weekStart(today: DateString): DateString {
-  const w = weekday(today);
-  return w === 0 ? addDays(today, 1) : addDays(today, -(w - 1));
+export const PERIOD_DAYS = 5;
+
+/** O período começa ontem, para ainda dar para ver quem acabou de sair ou chegar. */
+export function periodStart(today: DateString): DateString {
+  return addDays(today, -1);
 }
 
 /** "sábado 12" */
@@ -95,9 +94,9 @@ export function buildWeek(input: {
   blocks: WeekBlock[];
 }): Week {
   const { today, properties, reservations, blocks } = input;
-  const start = weekStart(today);
-  const end = addDays(start, 7);
-  const weekDates = listNights(start, end);
+  const start = periodStart(today);
+  const end = addDays(start, PERIOD_DAYS);
+  const dates = listNights(start, end);
   const byId = new Map(properties.map((p) => [p.id, p]));
   const live = reservations.filter((r) => byId.has(r.propertyId));
   const liveBlocks = blocks.filter((b) => byId.has(b.propertyId));
@@ -131,7 +130,7 @@ export function buildWeek(input: {
       }
     }
     for (const b of liveBlocks) {
-      // Um bloqueio aparece no dia em que começa, ou no primeiro dia da semana se já vinha de antes.
+      // Um bloqueio aparece no dia em que começa, ou no primeiro dia do período se já vinha de antes.
       if (b.start <= date && date < b.end && (b.start === date || date === start)) {
         events.push({ kind: "block", blockId: b.id, propertyName: byId.get(b.propertyId)!.name, reason: b.reason, lastNight: addDays(b.end, -1) });
       }
@@ -140,14 +139,11 @@ export function buildWeek(input: {
     return events.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || name(a).localeCompare(name(b), "pt-BR"));
   };
 
-  const days: AgendaDay[] = [];
-  if (today < start) days.push({ date: today, events: eventsOn(today) });
-  for (const date of weekDates) days.push({ date, events: eventsOn(date) });
+  const days: AgendaDay[] = dates.map((date) => ({ date, events: eventsOn(date) }));
 
-  const weekDays = days.filter((d) => d.date >= start && d.date < end);
-  const arrivals = weekDays.flatMap((d) => d.events.filter((e) => e.kind === "arrival"));
-  const departures = weekDays.filter((d) => d.events.some((e) => e.kind === "departure"));
-  const departureCount = weekDays.reduce((n, d) => n + d.events.filter((e) => e.kind === "departure").length, 0);
+  const arrivals = days.flatMap((d) => d.events.filter((e) => e.kind === "arrival"));
+  const departures = days.filter((d) => d.events.some((e) => e.kind === "departure"));
+  const departureCount = days.reduce((n, d) => n + d.events.filter((e) => e.kind === "departure").length, 0);
 
   const occupiedNights = live.reduce((n, r) => {
     const from = r.checkIn > start ? r.checkIn : start;
@@ -155,11 +151,11 @@ export function buildWeek(input: {
     return n + Math.max(0, nightsBetween(from, to));
   }, 0);
 
-  const turnovers = weekDays.flatMap((d) =>
+  const turnovers = days.flatMap((d) =>
     d.events.filter((e): e is Extract<AgendaEvent, { kind: "departure" }> => e.kind === "departure" && e.turnover).map((e) => ({ date: d.date, propertyName: e.propertyName })),
   );
 
-  const incompleteArrivals = weekDays.flatMap((d) =>
+  const incompleteArrivals = days.flatMap((d) =>
     d.events
       .filter((e): e is Extract<AgendaEvent, { kind: "arrival" }> => e.kind === "arrival" && e.incomplete)
       .map((e) => {
@@ -170,7 +166,7 @@ export function buildWeek(input: {
 
   const rows = properties.map((property) => ({
     property,
-    cells: weekDates.map((date) => {
+    cells: dates.map((date) => {
       const r = live.find((x) => x.propertyId === property.id && x.checkIn <= date && date < x.checkOut);
       const blocked = liveBlocks.some((b) => b.propertyId === property.id && b.start <= date && date < b.end);
       const cell: GridCell = r
@@ -191,7 +187,7 @@ export function buildWeek(input: {
       departures: departureCount,
       departureDates: departures.map((d) => d.date),
       occupiedNights,
-      availableNights: properties.length * 7,
+      availableNights: properties.length * PERIOD_DAYS,
       turnovers,
     },
     incompleteArrivals,

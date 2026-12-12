@@ -37,7 +37,8 @@ export async function signInAction(_: FormState, d: FormData): Promise<FormState
       : { error: "E-mail ou senha incorretos." };
   }
   await startSession(r.token, r.expiresAt);
-  redirect("/");
+  const next = text(d, "next");
+  redirect(next.startsWith("/autorizar?") ? next : "/");
 }
 
 export async function firstAccessAction(_: FormState, d: FormData): Promise<FormState> {

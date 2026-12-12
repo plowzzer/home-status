@@ -5,6 +5,7 @@ import { Field, TextInput } from "@/components/ui/field";
 import { MONDAY_FIRST, WEEKDAY_LABELS } from "@/lib/domain/dates";
 import { parseRuleValue, previewRuleText, type RuleKind } from "@/lib/domain/price-rules";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 /** Botão que marca uma opção (checkbox ou radio escondido dentro). */
 const chip = (on: boolean) =>
@@ -88,7 +89,7 @@ export function RuleFields({ basePriceCents, today, defaults }: { basePriceCents
       ) : null}
 
       <Field label="A partir de" hint="Hoje ou depois. Vale para as reservas lançadas a partir desse dia.">
-        <TextInput name="from" type="date" min={today} defaultValue={today} required />
+        <DateInput name="from" min={today} defaultValue={today} required />
       </Field>
     </>
   );
