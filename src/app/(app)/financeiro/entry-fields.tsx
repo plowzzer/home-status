@@ -5,6 +5,7 @@ import { Field, SelectInput, TextInput } from "@/components/ui/field";
 import type { Direction } from "@/lib/domain/finance";
 import { centsToField } from "@/lib/domain/money";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 export type EntryFormOptions = {
   categories: { id: number; name: string; direction: Direction; system: string | null }[];
@@ -75,7 +76,7 @@ export function EntryFields({ options, initial, lockedReservation = false }: { o
           <MoneyInput name="amount" defaultValue={initial.amountCents === undefined ? "" : centsToField(initial.amountCents)} required />
         </Field>
         <Field label="Data">
-          <TextInput name="date" type="date" defaultValue={initial.date} required />
+          <DateInput name="date" defaultValue={initial.date} required />
         </Field>
       </div>
       {lockedReservation ? (

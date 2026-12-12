@@ -10,6 +10,7 @@ import { Field, TextInput } from "@/components/ui/field";
 import type { DateString } from "@/lib/domain/dates";
 import { carLine, personLine, type Person } from "@/lib/domain/guests";
 import type { ReservationDetail } from "@/lib/reservations/service";
+import { DateInput } from "@/components/date-input";
 
 /** Lista de hóspedes de uma Reserva: quem vai se hospedar e o carro. */
 export function Guests({
@@ -127,7 +128,7 @@ function PersonFields({ person }: { person?: Person }) {
         <MaskedInput mask="document" name="document" defaultValue={person?.document} maxLength={40} placeholder="CPF ou passaporte" />
       </Field>
       <Field label="Nascimento (opcional)">
-        <TextInput name="birthDate" type="date" defaultValue={person?.birthDate} />
+        <DateInput name="birthDate" defaultValue={person?.birthDate} />
       </Field>
     </>
   );

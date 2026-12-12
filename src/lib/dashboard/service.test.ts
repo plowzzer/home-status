@@ -5,14 +5,14 @@ import { baseReservation, dataCustomer, newScenario, ok, type Scenario } from "@
 import { weekAgenda } from "./service";
 
 let c: Scenario;
-const today = "2026-12-06"; // domingo: a semana é 7 a 13
+const today = "2026-12-09"; // o período é 8 a 12
 
 beforeEach(() => {
   c = newScenario();
 });
 
 describe("weekAgenda", () => {
-  it("reúne chegadas, saídas e bloqueios dos imóveis da semana", () => {
+  it("reúne chegadas, saídas e bloqueios dos imóveis do período", () => {
     const customerId = ok(customers.createCustomer(c.db, c.owner, dataCustomer("Joana P."))).id;
     ok(cal.createReservation(c.db, c.owner, baseReservation(c.houseId, "2026-12-08", "2026-12-12", { customerId, grossAmountCents: 100000 })));
     ok(cal.createBlock(c.db, c.owner, { propertyId: c.apartmentId, firstNight: "2026-12-09", lastNight: "2026-12-10", reason: "Obra" }));
@@ -20,7 +20,7 @@ describe("weekAgenda", () => {
     expect(week.counters.arrivals).toBe(1);
     expect(week.counters.departures).toBe(1);
     expect(week.counters.occupiedNights).toBe(4);
-    expect(week.days.flatMap((d) => d.events.map((e) => e.kind))).toEqual(["arrival", "block", "departure"]);
+    expect(week.days.flatMap((d) => d.events.map((e) => e.kind))).toEqual(["arrival", "stay", "block", "departure"]);
   });
 
   it("marca como incompleta a reserva sem cliente ou sem valor bruto", () => {

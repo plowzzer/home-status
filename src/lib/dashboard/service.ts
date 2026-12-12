@@ -2,7 +2,7 @@ import type { Db } from "@/db/client";
 import { can } from "@/lib/access/policies";
 import { listProperties, noPermission, periodCalendar, type Actor, type Failure } from "@/lib/calendar/service";
 import type { DateString } from "@/lib/domain/dates";
-import { buildWeek, weekStart, type Week, type WeekBlock, type WeekReservation } from "@/lib/domain/week";
+import { buildWeek, periodStart, PERIOD_DAYS, type Week, type WeekBlock, type WeekReservation } from "@/lib/domain/week";
 import { addDays } from "@/lib/domain/dates";
 
 /**
@@ -12,9 +12,8 @@ import { addDays } from "@/lib/domain/dates";
 export function weekAgenda(db: Db, actor: Actor, today: DateString): { ok: true; week: Week } | Failure {
   if (!can(actor.role, "dashboard", "read")) return noPermission;
   const properties = listProperties(db, actor);
-  const start = weekStart(today);
-  const from = today < start ? today : start;
-  const period = periodCalendar(db, actor, properties.map((p) => p.id), from, addDays(start, 7));
+  const start = periodStart(today);
+  const period = periodCalendar(db, actor, properties.map((p) => p.id), start, addDays(start, PERIOD_DAYS));
 
   // Só quem vê cliente e valor sabe o que falta numa reserva; para os demais, nada é "incompleto".
   const knowsMissing = can(actor.role, "customer", "read") && can(actor.role, "reservation_amounts", "read");

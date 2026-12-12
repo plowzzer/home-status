@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Field, TextInput } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { isDate } from "@/lib/domain/dates";
 import { addMonths, installmentsTotal, monthlyInstallments, reschedule, type Installment } from "@/lib/domain/installments";
 import { centsToField, formatCurrency, parseCurrency } from "@/lib/domain/money";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 /** `text` é o que foi digitado no valor; sem ele, mostra `amountCents`. */
 type Row = Installment & { text?: string };
@@ -66,7 +67,7 @@ export function StayFields({
   return (
     <>
       <Field label="Saída" hint="Entrada, imóvel e canal não mudam.">
-        <TextInput name="checkOut" type="date" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+        <DateInput name="checkOut" required value={checkOut} onChange={setCheckOut} />
       </Field>
 
       <label className="flex items-center gap-2 text-sm font-semibold">
@@ -83,7 +84,7 @@ export function StayFields({
             <legend className="mb-1.5 text-sm font-semibold">Parcelas</legend>
             {rows.map((row, i) => (
               <div key={i} className="flex items-center gap-2">
-                <TextInput name="due" type="date" aria-label={`Vencimento da parcela ${i + 1}`} required value={row.dueDate} onChange={(e) => change(i, { dueDate: e.target.value })} />
+                <DateInput name="due" aria-label={`Vencimento da parcela ${i + 1}`} required value={row.dueDate} onChange={(dueDate) => change(i, { dueDate })} />
                 <MoneyInput
                   name="due_amount"
                   aria-label={`Valor da parcela ${i + 1} (R$)`}
