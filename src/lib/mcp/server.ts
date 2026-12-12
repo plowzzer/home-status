@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import pkg from "../../../package.json";
 import type { Db } from "@/db/client";
 import type { Level } from "./oauth";
 import { READ_TOOLS } from "./read";
@@ -24,7 +25,7 @@ export function callTool(t: Tool, context: Context, args: unknown) {
 
 /** Um servidor por requisição, só com as ferramentas do nível da conexão. */
 export function buildServer(db: Db, access: { level: Level; actor: Context["actor"] }): McpServer {
-  const server = new McpServer({ name: "gestao-de-imoveis", title: "Gestão de Imóveis", version: process.env.npm_package_version ?? "0.3.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: "gestao-de-imoveis", title: "Gestão de Imóveis", version: pkg.version }, { instructions: INSTRUCTIONS });
   for (const t of toolsFor(access.level)) {
     server.registerTool(
       t.name,
