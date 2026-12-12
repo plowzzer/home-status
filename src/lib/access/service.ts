@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gt, inArray, isNull, lt, ne } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { session, loginAttempt, accessToken, user } from "@/db/schema";
+import { session, loginAttempt, accessToken, user, mcpCode, mcpConnection } from "@/db/schema";
 import { WINDOW_MS, checkAttempts } from "./limit";
 import { ROLES, type Role } from "./policies";
 import { generateHash, validatePassword, verifyPassword } from "./password";
@@ -264,6 +264,8 @@ export async function resetPassword(
       if (consumed.changes === 0) return { ok: false as const, reason: "invalid" as const };
       tx.update(user).set({ passwordHash, mustChangePassword: false }).where(eq(user.id, userId)).run();
       tx.delete(session).where(eq(session.userId, userId)).run(); // quem estava logado precisa entrar de novo
+      tx.delete(mcpConnection).where(eq(mcpConnection.userId, userId)).run();
+      tx.delete(mcpCode).where(eq(mcpCode.userId, userId)).run();
       tx.delete(loginAttempt).where(eq(loginAttempt.key, r.email)).run();
       return { ok: true as const };
     },
@@ -316,6 +318,8 @@ export async function changePassword(
   db.transaction((tx) => {
     tx.update(user).set({ passwordHash, mustChangePassword: false }).where(eq(user.id, userId)).run();
     tx.delete(session).where(and(eq(session.userId, userId), ne(session.id, tokenHash(token, secret)))).run();
+    tx.delete(mcpConnection).where(eq(mcpConnection.userId, userId)).run();
+    tx.delete(mcpCode).where(eq(mcpCode.userId, userId)).run();
     tx.update(accessToken).set({ usedAt: now }).where(and(eq(accessToken.userId, userId), isNull(accessToken.usedAt))).run();
   });
   return { ok: true };
