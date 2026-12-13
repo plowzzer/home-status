@@ -7,6 +7,7 @@ const TABS = [
   { href: "/configuracoes/canais", label: "Canais" },
   { href: "/configuracoes/usuarios", label: "Usuários" },
   { href: "/configuracoes/backup", label: "Backup" },
+  { href: "/configuracoes/claude", label: "Claude" },
   { href: "/conta", label: "Minha conta" },
 ] as const;
 

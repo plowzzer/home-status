@@ -24,6 +24,7 @@ import type { Adjustment } from "@/lib/domain/prices";
 import { formatDateBr, addDays } from "@/lib/domain/dates";
 import { PageHeader } from "@/components/page-header";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -88,10 +89,10 @@ function Adjustments({ propertyId, canEdit, adjustments }: { propertyId: number;
               <input type="hidden" name="property" value={propertyId} />
               <div className="grid grid-cols-2 gap-3">
                 <Field label="De (primeira noite)">
-                  <TextInput name="first" type="date" required />
+                  <DateInput name="first" required />
                 </Field>
                 <Field label="Até (última noite)">
-                  <TextInput name="last" type="date" required />
+                  <DateInput name="last" required />
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-3">

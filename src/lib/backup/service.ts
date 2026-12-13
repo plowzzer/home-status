@@ -13,7 +13,7 @@ import { packTar, TooBig, unpackTar } from "./tar";
 // Backup: um .tar.gz com `app.db` (todas as informações) e `photos/` (ADR 0005), a mesma forma da pasta /data.
 
 /** O que é desta instalação e deste momento: não entra no backup nem é trocado ao importar. */
-const LOCAL_TABLES = ["session", "access_token", "login_attempt"];
+const LOCAL_TABLES = ["session", "access_token", "login_attempt", "mcp_connection", "mcp_code"];
 const LOCAL_SETTINGS = "('session_secret', 'starts')";
 
 /** Teto do que se aceita importar. A exportação não tem teto, então ele fica bem acima de uma instalação real. */

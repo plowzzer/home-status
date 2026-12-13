@@ -2,12 +2,13 @@ import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Form } from "@/app/access/form";
 import { changePriceRuleAction, createPriceRuleAction, endPriceRuleAction } from "@/app/calendar-actions/actions";
 import { FormDrawer } from "@/components/form-drawer";
-import { Field, TextInput } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { formatDateBr } from "@/lib/domain/dates";
 import { describeDays, describeRule, describeValue, ruleNightPrice } from "@/lib/domain/price-rules";
 import { centsToField, formatCurrency } from "@/lib/domain/money";
 import type { PriceRuleView, RuleVersionView } from "@/lib/pricing/service";
 import { RuleFields, type RuleDefaults } from "./rule-fields";
+import { DateInput } from "@/components/date-input";
 
 function defaultsOf(v: RuleVersionView): RuleDefaults {
   return { weekdays: v.weekdays, kind: v.kind, value: v.kind === "percent" ? String(v.value) : centsToField(v.value) };
@@ -60,7 +61,7 @@ export function PriceRules({ propertyId, basePriceCents, today, rules }: { prope
                     <FormDrawer trigger={<><Trash2 aria-hidden /> Remover…</>} title="Remover regra de preço" description={`Remove “${describeRule(basis)}”. Reservas já lançadas não mudam.`} variant="ghost" size="sm">
                       <Form action={endPriceRuleAction.bind(null, r.id)} buttonLabel="Remover regra">
                         <Field label="Deixa de valer a partir de" hint="Hoje ou depois. Até lá, a regra continua valendo.">
-                          <TextInput name="from" type="date" min={today} defaultValue={today} required />
+                          <DateInput name="from" min={today} defaultValue={today} required />
                         </Field>
                       </Form>
                     </FormDrawer>

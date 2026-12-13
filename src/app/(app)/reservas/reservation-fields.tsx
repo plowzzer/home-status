@@ -13,6 +13,7 @@ import { installmentsTotal, monthlyInstallments } from "@/lib/domain/installment
 import { formatCurrency, parseCurrency } from "@/lib/domain/money";
 import { formatShortPeriod } from "@/lib/domain/reservation-summary";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 type Preview = ReservationPreview | { error: string };
 
@@ -112,10 +113,10 @@ export function ReservationFields({
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="Entrada">
-          <TextInput name="checkIn" type="date" required value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+          <DateInput name="checkIn" required value={checkIn} onChange={setCheckIn} />
         </Field>
         <Field label="Saída">
-          <TextInput name="checkOut" type="date" required value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+          <DateInput name="checkOut" required value={checkOut} onChange={setCheckOut} />
         </Field>
       </div>
       <p className="text-muted-foreground -mt-2 text-xs">A saída não ocupa a noite: outra reserva pode entrar no mesmo dia.</p>

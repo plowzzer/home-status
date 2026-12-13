@@ -26,6 +26,7 @@ import { StayFields } from "./stay-fields";
 import { Phone } from "@/components/phone";
 import { PageHeader } from "@/components/page-header";
 import { MoneyInput } from "@/components/money-input";
+import { DateInput } from "@/components/date-input";
 
 // Depende de sessão e banco e pode redirecionar: não há navegação "instantânea" a validar.
 export const instant = false;
@@ -95,7 +96,7 @@ async function Content({ params }: Pick<PageProps<"/reservas/[id]">, "params">) 
                     </SelectInput>
                   </Field>
                   <Field label="Data da desistência">
-                    <TextInput name="date" type="date" defaultValue={today} required />
+                    <DateInput name="date" defaultValue={today} required />
                   </Field>
                   {r.grossAmountCents !== undefined ? (
                     <Field label="Valor retido (R$)" hint="0,00: nada retido.">

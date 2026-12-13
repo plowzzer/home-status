@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { DateInput } from "@/components/date-input";
 import { MaskedInput } from "@/components/masked-input";
 import { Field, TextInput } from "@/components/ui/field";
 import type { Customer } from "@/lib/customers/service";
@@ -28,7 +29,9 @@ export function CustomerFields({ customer }: { customer?: Customer }) {
           <MaskedInput mask="document" name="document" defaultValue={customer?.document} maxLength={40} placeholder="CPF ou passaporte" />
         </Field>
         {input("idCard", "RG", { maxLength: 40 })}
-        {input("birthDate", "Nascimento", { type: "date" })}
+        <Field label="Nascimento">
+          <DateInput name="birthDate" defaultValue={customer?.birthDate} />
+        </Field>
         {input("nationality", "Nacionalidade", { maxLength: 60 })}
         {input("maritalStatus", "Estado civil", { maxLength: 40 })}
         {input("occupation", "Profissão", { maxLength: 80 })}

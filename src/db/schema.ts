@@ -467,3 +467,33 @@ export const pipelineTaskDone = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.reservationId, t.taskId] })],
 );
+
+// Conexões do Claude (MCP). O banco guarda só o hash dos tokens, como nas sessões.
+export const mcpConnection = sqliteTable("mcp_connection", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  level: text("level", { enum: ["read", "write"] }).notNull(),
+  client: text("client").notNull(),
+  accessHash: text("access_hash").notNull().unique(),
+  accessExpiresAt: integer("access_expires_at", { mode: "timestamp" }).notNull(),
+  refreshHash: text("refresh_hash").notNull().unique(),
+  refreshExpiresAt: integer("refresh_expires_at", { mode: "timestamp" }).notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  lastUsedAt: integer("last_used_at", { mode: "timestamp" }),
+});
+
+// Código de autorização: vale poucos minutos e uma única troca.
+export const mcpCode = sqliteTable("mcp_code", {
+  id: text("id").primaryKey(),
+  userId: integer("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  level: text("level", { enum: ["read", "write"] }).notNull(),
+  client: text("client").notNull(),
+  clientId: text("client_id").notNull(),
+  redirectUri: text("redirect_uri").notNull(),
+  challenge: text("challenge").notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp" }).notNull(),
+});

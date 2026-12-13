@@ -10,7 +10,7 @@ import { ChannelIcon } from "@/components/channel-icon";
 import { buttonVariants } from "@/components/ui/button";
 import { weekAgenda } from "@/lib/dashboard/service";
 import { customerOptions } from "@/lib/customers/service";
-import { formatPeriod, addDays } from "@/lib/domain/dates";
+import { formatPeriod, addDays, weekday, WEEKDAY_SHORT, type DateString } from "@/lib/domain/dates";
 import { joinList } from "@/lib/domain/text";
 import { dayLabel, weekdayName, type Week } from "@/lib/domain/week";
 import { NewReservation } from "./reservas/new-reservation";
@@ -63,8 +63,6 @@ async function Content() {
   const legend = [...new Set([...usedByShown, ...inWeek])];
 
   const { counters } = week;
-  const todayRow = week.days[0].date === today && today < week.start ? week.days[0] : null;
-  const todayArrival = todayRow?.events.some((e) => e.kind === "arrival") ?? false;
   const percent = counters.availableNights === 0 ? 0 : Math.round((counters.occupiedNights / counters.availableNights) * 100);
   const incomplete = week.incompleteArrivals;
   const missingBoth = incomplete.some((r) => r.missing.customer) && incomplete.some((r) => r.missing.amount);
@@ -123,14 +121,14 @@ async function Content() {
               tone="bg-[#e6f0fc] text-[#0f4a96]"
               label="Chegadas"
               value={String(counters.arrivals)}
-              note={todayArrival ? "sem contar a chegada de hoje" : "na semana"}
+              note="no período"
             />
             <Counter
               icon={<DoorClosed aria-hidden className="size-[18px]" />}
               tone="bg-[#fff0e8] text-[#b4400a]"
               label="Saídas"
               value={String(counters.departures)}
-              note={counters.departureDates.length === 0 ? "nenhuma na semana" : joinList(counters.departureDates.map(weekdayName))}
+              note={counters.departureDates.length === 0 ? "nenhuma no período" : joinList(counters.departureDates.map(weekdayName))}
             />
             <Counter
               icon={<Moon aria-hidden className="size-[18px]" />}
@@ -144,7 +142,7 @@ async function Content() {
               tone="bg-[#fff0e8] text-[#b4400a]"
               label="Viradas no mesmo dia"
               value={String(counters.turnovers.length)}
-              note={counters.turnovers.length === 0 ? "nenhuma na semana" : joinList(counters.turnovers.map((t) => `${dayLabel(t.date)}, ${t.propertyName}`))}
+              note={counters.turnovers.length === 0 ? "nenhuma no período" : joinList(counters.turnovers.map((t) => `${dayLabel(t.date)}, ${t.propertyName}`))}
             />
           </div>
 
@@ -154,15 +152,23 @@ async function Content() {
             </h2>
             <p className="text-muted-foreground mt-1 mb-4 text-sm">Uma casa por noite, de {dayLabel(week.start)} a {dayLabel(addDays(week.end, -1))}.</p>
             <div className="overflow-x-auto">
-              <div className="grid min-w-[30rem] grid-cols-[7rem_repeat(7,minmax(0,1fr))] gap-1">
+              <div className="grid min-w-[24rem] grid-cols-[7rem_repeat(5,minmax(0,1fr))] gap-x-1">
                 <span />
-                {week.rows[0].cells.map(({ date }) => (
-                  <span key={date} className="text-muted-foreground pb-1 text-center text-xs font-semibold">
-                    {Number(date.slice(8))}
-                  </span>
-                ))}
+                {week.rows[0].cells.map(({ date }) => {
+                  const isToday = date === today;
+                  return (
+                    <span
+                      key={date}
+                      aria-current={isToday ? "date" : undefined}
+                      className={`flex flex-col items-center rounded-t-xl py-1.5 text-xs font-semibold ${isToday ? "bg-[#e6f0fc] text-[#0f4a96]" : "text-muted-foreground"}`}
+                    >
+                      <span className={isToday ? "font-bold uppercase" : "capitalize"}>{isToday ? "Hoje" : WEEKDAY_SHORT[weekday(date)]}</span>
+                      <span className="text-base font-extrabold">{Number(date.slice(8))}</span>
+                    </span>
+                  );
+                })}
                 {week.rows.map((row) => (
-                  <WeekRow key={row.property.id} row={row} icons={icons} />
+                  <WeekRow key={row.property.id} row={row} today={today} icons={icons} />
                 ))}
               </div>
             </div>
@@ -201,7 +207,7 @@ async function Content() {
                   Para resolver
                 </h2>
                 {incomplete.length === 0 ? (
-                  <p className="text-muted-foreground mt-3 text-sm">Nada pendente nas chegadas da semana.</p>
+                  <p className="text-muted-foreground mt-3 text-sm">Nada pendente nas chegadas do período.</p>
                 ) : (
                   <ul className="mt-3 flex flex-col gap-2">
                     <li>
@@ -230,24 +236,30 @@ async function Content() {
   );
 }
 
-function WeekRow({ row, icons }: { row: Week["rows"][number]; icons: Record<string, string> }) {
+function WeekRow({ row, today, icons }: { row: Week["rows"][number]; today: DateString; icons: Record<string, string> }) {
   return (
     <>
       <span className="flex items-center truncate pr-2 text-sm font-semibold">{row.property.name}</span>
       {row.cells.map(({ date, cell }) => {
         const base = "block h-9 rounded-lg border";
-        if (cell.type === "free") return <span key={date} className={`${base} bg-card`} />;
-        if (cell.type === "block") return <span key={date} title="Bloqueio" className={`${base} ${BLOCK_STYLE}`} />;
+        // O fundo do dia de hoje emenda com o do cabeçalho e forma uma coluna só.
         return (
-          <Link
-            key={date}
-            href={`/reservas/${cell.reservationId}`}
-            title={`${cell.channel}${cell.incomplete ? " · incompleta" : ""}`}
-            className={`${base} grid place-items-center ${channelClass(icons[cell.channel])} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
-          >
-            <ChannelIcon icon={icons[cell.channel]} className="size-4" />
-            <span className="sr-only">{cell.channel}</span>
-          </Link>
+          <span key={date} className={`p-0.5 ${date === today ? "bg-[#e6f0fc]" : ""}`}>
+            {cell.type === "free" ? (
+              <span className={`${base} bg-card`} />
+            ) : cell.type === "block" ? (
+              <span title="Bloqueio" className={`${base} ${BLOCK_STYLE}`} />
+            ) : (
+              <Link
+                href={`/reservas/${cell.reservationId}`}
+                title={`${cell.channel}${cell.incomplete ? " · incompleta" : ""}`}
+                className={`${base} grid place-items-center ${channelClass(icons[cell.channel])} ${cell.incomplete ? "border-dashed border-[#b4400a]" : ""}`}
+              >
+                <ChannelIcon icon={icons[cell.channel]} className="size-4" />
+                <span className="sr-only">{cell.channel}</span>
+              </Link>
+            )}
+          </span>
         );
       })}
     </>

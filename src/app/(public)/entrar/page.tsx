@@ -20,9 +20,11 @@ export default function SignInPage({ searchParams }: PageProps<"/entrar">) {
 }
 
 async function Content({ searchParams }: Pick<PageProps<"/entrar">, "searchParams">) {
-  if (await sessionUser()) redirect("/");
+  const { reset, restored, next } = await searchParams;
+  // Só a tela de autorização do Claude pede para voltar: nada de redirecionar para onde o link mandar.
+  const back = typeof next === "string" && next.startsWith("/autorizar?") ? next : "";
+  if (await sessionUser()) redirect(back || "/");
   if (!userExists(getDb())) redirect("/primeiro-acesso");
-  const { reset, restored } = await searchParams;
   return (
     <>
       <div className="flex flex-col gap-1">
@@ -31,6 +33,7 @@ async function Content({ searchParams }: Pick<PageProps<"/entrar">, "searchParam
         {restored ? <p className="text-sm font-semibold text-[#006c10]">Backup importado. Entre com o e-mail e a senha que valiam quando ele foi feito.</p> : null}
       </div>
       <Form action={signInAction} buttonLabel="Entrar">
+        {back ? <input type="hidden" name="next" value={back} /> : null}
         <Field label="E-mail">
           <TextInput name="email" type="email" autoComplete="username" required autoFocus />
         </Field>

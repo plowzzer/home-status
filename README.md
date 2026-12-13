@@ -82,6 +82,20 @@ No primeiro acesso o app pede para criar a conta do **Dono**. Depois, em **Confi
 
 O que cada **Papel** vê está numa tabela só, em `src/lib/access/policies.ts` (com teste de cada papel × recurso). Recurso novo sem linha nessa tabela fica negado para todos.
 
+## Claude (MCP)
+
+O Claude pode ler e atualizar o sistema por um servidor MCP em `APP_URL/mcp`. Só o Dono conecta, e na tela de autorização escolhe:
+
+- **Só ler:** imóveis, fichas (inclusive Wi-Fi e fechadura), calendário, preços, reservas com o nome do hóspede, anotações, esteira e modelos de mensagem. Contatos, documentos, carro e valores de reserva ou do financeiro não saem por aqui. Texto livre (ficha, anotações, modelos) vai como foi escrito.
+- **Ler e gravar:** cria e altera imóveis, fichas, reservas, bloqueios, preços, clientes, hóspedes, lançamentos, modelos e esteira. Não apaga, não registra desistência e não mexe em usuários, canais, fotos nem backup.
+
+Para conectar:
+
+- **claude.ai, celular e Desktop:** o app precisa estar na internet com HTTPS e `APP_URL` com esse endereço. No Claude, **Configurações → Conectores → Adicionar conector personalizado** e cole `https://seu-endereco/mcp`.
+- **Claude Code:** `claude mcp add --transport http imoveis https://seu-endereco/mcp` e depois `/mcp` para autorizar.
+
+As conexões aparecem em **Configurações → Claude**, onde se desconecta. Trocar ou redefinir a senha, e importar um backup, desconectam. Um proxy ou firewall na frente do app precisa deixar passar os servidores da Anthropic em `/mcp`, `/oauth/` e `/.well-known/`.
+
 ## Desenvolvimento
 
 ```bash

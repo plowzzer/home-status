@@ -6,6 +6,7 @@ import { Form } from "@/app/access/form";
 import { createBlockAction, removeBlockAction } from "@/app/calendar-actions/actions";
 import { formatDateBr } from "@/lib/domain/dates";
 import type { MonthBlock, VisibleProperty } from "@/lib/calendar/service";
+import { DateInput } from "@/components/date-input";
 
 /** "Bloquear datas": as noites bloqueadas não aceitam reservas. */
 export function BlockDrawer({ properties, currentProperty }: { properties: VisibleProperty[]; currentProperty?: number }) {
@@ -23,10 +24,10 @@ export function BlockDrawer({ properties, currentProperty }: { properties: Visib
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Primeira noite">
-            <TextInput name="first" type="date" required />
+            <DateInput name="first" required />
           </Field>
           <Field label="Última noite">
-            <TextInput name="last" type="date" required />
+            <DateInput name="last" required />
           </Field>
         </div>
         <Field label="Motivo (opcional)">
